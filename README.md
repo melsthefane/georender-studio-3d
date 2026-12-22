@@ -1,6 +1,6 @@
 # GeoRender Studio 3D
 
-Open-source, local-first GIS terrain visualization and spatial raster alignment for researchers, planners, students and developers. **Version 0.4.0 — simplified cartography and GIS preview analysis.**
+Open-source, local-first GIS terrain visualization and spatial raster alignment for researchers, planners, students and developers. **Version 0.5.0 — QGIS world files and multilayer vector overlays.**
 
 [Português](#português) · [English](#english) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
@@ -18,7 +18,7 @@ python -m pip install -r requirements.txt
 python run.py
 ```
 
-Open http://127.0.0.1:8765 in a browser. Load the synthetic demonstration or import a georeferenced single-band DEM and RGB/RGBA imagery. Choose nearest-neighbour for thematic categories and bilinear for continuous imagery. A non-georeferenced PNG/JPEG can only be used if you can explicitly confirm it corresponds exactly to the output preview extent. Export the current canvas as PNG.
+Open http://127.0.0.1:8765 in a browser. Load the synthetic demonstration or import a georeferenced single-band DEM and RGB/RGBA imagery. Choose nearest-neighbour for thematic categories and bilinear for continuous imagery. A PNG/JPEG can be registered by a north-up world file plus its EPSG code, or used unreferenced only with explicit matching-preview-extent confirmation. Export the current canvas as PNG.
 
 ### Reuse the Python package
 
@@ -60,13 +60,13 @@ Exporte o MDE em GeoTIFF com uma banda e valores de elevação reais; não use u
 
 ## Known limitations / Limitações
 
-This is not a production scientific rendering engine. Preview max 180 pixels per dimension; inputs max 25 million pixels and 100 MB each. No native-resolution lighting, advanced GPU engine, QGIS plugin, online DEM download, freeform layout editor, tiled rendering, vector ingestion or worldfile controls yet. No georeferencing is attached to perspective PNG. Elevation units must be metres; vertical datum conversion is not implemented. Geographic source CRSs are mapped to a local metric projection for suitable regional footprints; confirm suitability for scientific use. The renderer is an orthographic visual approximation. No automatic acquisition of real Minas Gerais data. The GDAL upload API is local-only; the public server serves the interface and synthetic demo. User files are processed in a Web Worker without an upload.
+This is not a production scientific rendering engine. Preview max 180 pixels per dimension; inputs max 25 million pixels and 100 MB each. No native-resolution lighting, advanced GPU engine, QGIS plugin, online DEM download, freeform layout editor, tiled rendering, vector ingestion or advanced control-point registration yet. No georeferencing is attached to perspective PNG. Elevation units must be metres; vertical datum conversion is not implemented. Geographic source CRSs are mapped to a local metric projection for suitable regional footprints; confirm suitability for scientific use. The renderer is an orthographic visual approximation. No automatic acquisition of real Minas Gerais data. The GDAL upload API is local-only; the public server serves the interface and synthetic demo. User files are processed in a Web Worker without an upload.
 
 Core/API and browser processing unit tests passed in the development environment. Visual browser interaction and Windows/macOS still require manual testing.
 
 ## Online demonstration / Demonstração online
 
-The public Render deployment supports private, browser-side import of GeoTIFF DEMs and RGB/RGBA GeoTIFF or PNG/JPEG textures. No user raster is uploaded. The GDAL API remains blocked in hosted mode. The browser supports north-up PixelIsArea GeoTIFF, EPSG:4326/4674/3857, WGS84 UTM and SIRGAS 2000 UTM south zones 18–25. Unsupported CRSs, internal masks and rotated grids are rejected explicitly; use the local GDAL API or QGIS to reproject. PNG/JPEG requires explicit matching-extent confirmation. Elevation scale/offset and vertical datum conversion are not applied in the browser; use actual metre-valued DEMs. Local GDAL is available as an alternative. For hosted mode, set `GEORENDER_HOSTED_DEMO=1` and serve with `uvicorn app:app --host 0.0.0.0 --port $PORT`. Health endpoint: `/healthz`.
+The public Render deployment supports private, browser-side import of GeoTIFF DEMs and RGB/RGBA GeoTIFF or PNG/JPEG textures. No user raster is uploaded. The GDAL API remains blocked in hosted mode. The browser supports north-up PixelIsArea GeoTIFF, EPSG:4326/4674/3857, WGS84 UTM and SIRGAS 2000 UTM south zones 18–25. Unsupported CRSs, internal masks and rotated grids are rejected explicitly; use the local GDAL API or QGIS to reproject. PNG/JPEG requires a world file with a supported EPSG or explicit matching-extent confirmation. Elevation scale/offset and vertical datum conversion are not applied in the browser; use actual metre-valued DEMs. Local GDAL is available as an alternative. For hosted mode, set `GEORENDER_HOSTED_DEMO=1` and serve with `uvicorn app:app --host 0.0.0.0 --port $PORT`. Health endpoint: `/healthz`.
 
 ## Shaded relief and print composition / Relevo sombreado e impressão
 
@@ -87,6 +87,13 @@ Inspiration: [TopoRender by Victor Vasconcelos](https://github.com/victorvasconc
 - Optional print composition includes title, subtitle, source/author, CRS, slope/aspect legend or altitude range, and north-up scale bar. The PNG is not georeferenced. The 3D block walls are decorative; they do not change the mesh or elevations.
 
 Conceptual references: [GeoBlender](https://github.com/joewdavies/geoblender) (QGIS preparation and simplified orthographic scene workflow), [rayshader](https://github.com/tylermorganwall/rayshader) (terrain overlays, block visualization and model export), and [Monochromatic Maps](https://github.com/maptimelex/monochromatic-maps) (single-ink hatching). All implementation and assets are original; third-party tutorial content and code are not redistributed. Professional quantitative analysis should use the original full-resolution DEM, for example in QGIS. This is a preview-grid analysis tool.
+
+## QGIS interoperability / Interoperabilidade QGIS
+
+- Optional PNG/JPEG world file (PGW, JGW, WLD, etc.) with explicit source EPSG. The six affine parameters locate pixel centres, not corners; rotated or flipped files are rejected. Do not tick matching extent when using real registration. The browser registers the image and reprojects it to the DEM preview grid. This workflow is available in the browser import engine only.
+- Import up to five GeoJSON layers (RFC 7946, WGS84 longitude/latitude, with no legacy CRS member). Point, line, polygon and multi geometries are supported; polygon holes are preserved in 2D. Each layer has individual visibility, color and opacity. In 3D the geometry is rasterized onto the preview grid (not extruded), and is therefore less detailed than the 2D view. Layers are cleared when the terrain changes. Limits: 10 MB, 10,000 features and 150,000 vertices per layer. Files remain local.
+- QGIS workflow: export DEM as one-band elevation GeoTIFF; export a thematic map image with its corresponding world file and record its EPSG; export vector layers as GeoJSON with EPSG:4326 and RFC 7946 format. Import the DEM and texture first, then vectors. See [QGIS guide](docs/QGIS_WORKFLOW.md).
+- GeoPackage, SHP, KML native import, editable attributes, full-resolution draping and QGIS plugin remain future work. A world file around a print layout with title/legend margins is not a valid substitute for a georeferenced map image.
 
 ## Browser development
 

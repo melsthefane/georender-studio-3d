@@ -1,4 +1,5 @@
-import {openTiff,prepareBrowser} from "./raster.mjs";
+import {worldFile,parseGeoJSON} from "./spatial.mjs";
+import {openTiff,prepareBrowser,known,mapPoint} from "./raster.mjs";
 async function imageTexture(file){
  if(file.size>100*1024*1024)throw Error("Arquivo maior que 100 MB.");
  const bitmap=await createImageBitmap(file);
@@ -11,8 +12,20 @@ async function imageTexture(file){
 }
 self.onmessage=async({data})=>{
  try{
+  if(data.action==="vector"){
+   if(!known(data.crs))throw Error("SRC do terreno não suportado no navegador.");
+   if(!data.file||data.file.size>10*1024*1024)throw Error("GeoJSON: limite de 10 MB.");
+   const result=parseGeoJSON(JSON.parse(await data.file.text()),(x,y)=>mapPoint("EPSG:4326",data.crs,x,y));
+   self.postMessage({result});return;
+  }
   const dem=await openTiff(data.dem,"dem");
   const tex=data.texture?( /\.(tif|tiff)$/i.test(data.texture.name)?await openTiff(data.texture,"texture"):await imageTexture(data.texture)):null;
+  if(data.world){
+   if(!tex||tex.crs)throw Error("Use world file apenas com uma textura sem georreferenciamento interno.");
+   if(data.world.size>4096)throw Error("World file inválido.");
+   if(!known(data.textureCRS))throw Error("Informe o EPSG correto da textura.");
+   tex.bounds=worldFile(await data.world.text(),tex.w,tex.h);tex.crs=data.textureCRS;
+  }
   self.postMessage({result:await prepareBrowser(dem,tex,data.size,data.method,data.assumeExtent)});
  }catch(error){self.postMessage({error:error.message||String(error)})}
 };

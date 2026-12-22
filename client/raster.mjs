@@ -9,10 +9,10 @@ for(let z=1;z<=60;z++){
  proj4.defs("EPSG:"+(32700+z),"+proj=utm +zone="+z+" +south +datum=WGS84 +units=m +no_defs");
 }
 for(let z=18;z<=25;z++)proj4.defs("EPSG:"+(31960+z),"+proj=utm +zone="+z+" +south +ellps=GRS80 +units=m +no_defs");
-const known=e=>!!proj4.defs(e);
+export const known=e=>!!proj4.defs(e);
 function fail(message){throw new Error(message)}
 function finiteBounds(b){return b.length===4&&b.every(Number.isFinite)&&b[2]>b[0]&&b[3]>b[1]}
-function mapPoint(from,to,x,y){return from===to?[x,y]:proj4(from,to,[x,y])}
+export function mapPoint(from,to,x,y){return from===to?[x,y]:proj4(from,to,[x,y])}
 function reprojectBounds(b,from,to){
  if(from===to)return b.slice();
  let xs=[],ys=[];

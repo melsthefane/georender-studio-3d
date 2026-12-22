@@ -21,3 +21,5 @@ Stages are goals, not completed features. Do not claim usage, independent contri
 2. QGIS connector and user-selectable multilayer GeoJSON/GeoPackage processing.
 3. Export georeferenced analytic rasters/contours, reusable project settings, higher-resolution renderer and GPU.
 4. Optional water, atmosphere, scientific mesh export and native-resolution rendering.
+
+- **0.5 shipped:** world files (north-up), explicit EPSG and private multiple GeoJSON overlay with 2D paths and preview 3D draping. Native SHP/GPKG/KML, edit attributes, full resolution and QGIS plug-in remain pending.

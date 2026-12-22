@@ -1,4 +1,8 @@
 # Changelog
+## 0.5.0 — QGIS registration and vector overlays
+- North-up world files with explicit EPSG for PNG/JPEG textures; correct pixel-centre placement.
+- Up to five WGS84 GeoJSON layers, individual color, visibility and opacity, precise 2D paths and preview-grid 3D draping.
+- QGIS workflow guide and six new registration/vector tests.
 ## 0.4.0 — Simple cartography and GIS preview tools
 - Five scene presets, monochrome hatching and decorative 3D block sides.
 - Metric preview slope, aspect, contours and two-point terrain profiles with CSV.
