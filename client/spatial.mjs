@@ -28,3 +28,14 @@ export function parseGeoJSON(json,project){
  if(!out.length)throw Error("Camada sem geometria utilizável.");
  return {geometries:out,features:features.length,vertices:count,bounds};
 }
+// Transform densely sampled bounds, avoiding a misleading diagonal-only rectangle.
+export function geographicFootprint(bounds,project){
+ if(!Array.isArray(bounds)||bounds.length!==4||!bounds.every(Number.isFinite)||bounds[0]>=bounds[2]||bounds[1]>=bounds[3])throw Error("Extensão inválida.");
+ const [x0,y0,x1,y1]=bounds,n=16,ring=[];
+ for(const [a,b] of [[[x0,y0],[x1,y0]],[[x1,y0],[x1,y1]],[[x1,y1],[x0,y1]],[[x0,y1],[x0,y0]]]){
+  for(let i=0;i<n;i++){const t=i/n,p=project(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t);if(!p.every(Number.isFinite)||Math.abs(p[0])>180||Math.abs(p[1])>85.05)throw Error("Área fora da projeção Web Mercator.");ring.push(p)}
+ }
+ ring.push(ring[0]);const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]),box=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+ if(box[2]-box[0]>180)throw Error("Extensão cruza o antimeridiano; use uma área regional.");
+ return {ring,bounds:box};
+}

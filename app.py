@@ -10,7 +10,7 @@ from georender.core import prepare_terrain,align_texture,payload
 from georender.demo import create_demo
 
 BASE=Path(__file__).resolve().parent
-app=FastAPI(title="GeoRender Studio 3D",version="0.5.0",docs_url=None,redoc_url=None)
+app=FastAPI(title="GeoRender Studio 3D",version="0.6.0",docs_url=None,redoc_url=None)
 app.mount("/assets",StaticFiles(directory=BASE/"web"),name="assets")
 LIMIT=100*1024*1024
 HOSTED_DEMO=os.getenv("GEORENDER_HOSTED_DEMO","0")=="1"

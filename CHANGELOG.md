@@ -1,4 +1,8 @@
 # Changelog
+## 0.6.0 — WebGIS reference maps and creative design
+- Optional OpenFreeMap context viewer with four styles, visible attribution and projected terrain footprint. Not exported with the terrain.
+- Five texture blending modes, custom elevation colors, tinted relief, multidirectional light, 2D vector glow and three original scene presets.
+- Four additional blend/footprint tests; concept references to Anita Graser and John Nelson.
 ## 0.5.0 — QGIS registration and vector overlays
 - North-up world files with explicit EPSG for PNG/JPEG textures; correct pixel-centre placement.
 - Up to five WGS84 GeoJSON layers, individual color, visibility and opacity, precise 2D paths and preview-grid 3D draping.

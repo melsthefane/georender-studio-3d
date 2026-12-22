@@ -1,4 +1,4 @@
-import {worldFile,parseGeoJSON} from "./spatial.mjs";
+import {worldFile,parseGeoJSON,geographicFootprint} from "./spatial.mjs";
 import {openTiff,prepareBrowser,known,mapPoint} from "./raster.mjs";
 async function imageTexture(file){
  if(file.size>100*1024*1024)throw Error("Arquivo maior que 100 MB.");
@@ -12,6 +12,10 @@ async function imageTexture(file){
 }
 self.onmessage=async({data})=>{
  try{
+  if(data.action==="footprint"){
+   if(!known(data.crs))throw Error("SRC não suportado para localização.");
+   self.postMessage({result:geographicFootprint(data.bounds,(x,y)=>mapPoint(data.crs,"EPSG:4326",x,y))});return;
+  }
   if(data.action==="vector"){
    if(!known(data.crs))throw Error("SRC do terreno não suportado no navegador.");
    if(!data.file||data.file.size>10*1024*1024)throw Error("GeoJSON: limite de 10 MB.");

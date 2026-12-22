@@ -15,7 +15,7 @@ const demo={rows:4,cols:4,elevation:[0,10,20,30,10,20,30,40,20,30,40,50,30,40,50
 globalThis.fetch=async path=>({ok:true,json:async()=>path==="/api/config"?{hosted_demo:true}:demo});
 await import(pathToFileURL(root+"/web/viewer.js"));
 await new Promise(r=>setTimeout(r,5));flush();
-for(const style of ["atlas","golden","mono","block","geology"]){elems.get("sceneStyle").value=style;elems.get("sceneStyle").onchange();flush()}
+for(const style of ["atlas","golden","mono","block","geology","paper","pastel","night"]){elems.get("sceneStyle").value=style;elems.get("sceneStyle").onchange();flush()}
 for(const product of ["slope","aspect","height"]){elems.get("product").value=product;elems.get("product").onchange();flush()}
 elems.get("contours").checked=true;elems.get("interval").value=10;elems.get("interval").input();flush();
 elems.get("profile").onclick();flush();elems.get("scene").pointerdown({clientX:400,clientY:300});flush();elems.get("scene").pointerdown({clientX:500,clientY:400});flush();
