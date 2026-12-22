@@ -1,6 +1,6 @@
 {
   "name": "georender-studio",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Local-first GIS terrain visualization, cartographic composition and preview-grid analysis",
   "directories": {
     "doc": "docs",

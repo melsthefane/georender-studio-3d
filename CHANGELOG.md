@@ -1,4 +1,6 @@
 # Changelog
+## 0.6.1 — Non-WebGL reference map
+- OpenStreetMap raster fallback for browsers lacking WebGL; explicit provider selection and no tile export/prefetch.
 ## 0.6.0 — WebGIS reference maps and creative design
 - Optional OpenFreeMap context viewer with four styles, visible attribution and projected terrain footprint. Not exported with the terrain.
 - Five texture blending modes, custom elevation colors, tinted relief, multidirectional light, 2D vector glow and three original scene presets.
