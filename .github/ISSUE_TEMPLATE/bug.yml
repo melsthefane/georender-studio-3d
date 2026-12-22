@@ -1,0 +1,16 @@
+name: Raster or visualization issue
+description: Report a reproducible problem
+body:
+  - type: textarea
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps, input CRS, resolution, and software version
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Licensed reproduction data (optional)

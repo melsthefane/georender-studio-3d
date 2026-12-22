@@ -1,0 +1,21 @@
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_demo (test_api.APITest.test_demo) ... ok
+test_health (test_api.APITest.test_health) ... ok
+test_hosted_upload_disabled (test_api.APITest.test_hosted_upload_disabled) ... ok
+test_reject (test_api.APITest.test_reject) ... ok
+test_upload (test_api.APITest.test_upload) ... ok
+test_alignment_partial (test_core.GeoTests.test_alignment_partial) ... ok
+test_alpha (test_core.GeoTests.test_alpha) ... ok
+test_different_crs (test_core.GeoTests.test_different_crs) ... ok
+test_export (test_core.GeoTests.test_export) ... ok
+test_grid (test_core.GeoTests.test_grid) ... ok
+test_no_overlap (test_core.GeoTests.test_no_overlap) ... ok
+test_nodata (test_core.GeoTests.test_nodata) ... ok
+test_rgb_as_dem (test_core.GeoTests.test_rgb_as_dem) ... ok
+test_unreferenced (test_core.GeoTests.test_unreferenced) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.244s
+
+OK

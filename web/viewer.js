@@ -1,0 +1,54 @@
+"use strict";
+const $=id=>document.getElementById(id), canvas=$("scene"), ctx=canvas.getContext("2d");
+const palettes={terrain:[[37,78,75],[87,139,87],[190,182,125],[146,112,83],[240,235,218]],viridis:[[68,1,84],[59,82,139],[33,145,140],[94,201,97],[253,231,37]],desert:[[69,54,60],[155,96,70],[216,150,85],[247,219,159]],gray:[[34,38,42],[240,240,240]],ocean:[[11,40,81],[22,103,149],[91,208,187],[228,248,230]]};
+let terrain=null,view="3d",angle=-.65,zoom=1,drag=null,queue=false,english=false;
+const rad=d=>d*Math.PI/180, lerp=(a,b,t)=>a+(b-a)*t;
+function palette(t){const c=palettes[$("palette").value],p=Math.max(0,Math.min(.999999,t))*(c.length-1),i=Math.floor(p);return c[i].map((v,j)=>lerp(v,c[i+1][j],p-i))}
+function color(idx){let e=terrain.elevation[idx];let c=palette((e-terrain.min)/(terrain.max-terrain.min||1));if(terrain.texture && $("overlay").checked){let tex=terrain.texture[idx],a=tex[3]/255*Number($("opacity").value)/100;c=c.map((v,j)=>lerp(v,tex[j],a))}return c}
+function paint(c,light=1){return "rgb("+c.map(v=>Math.max(0,Math.min(255,Math.round(v*light)))).join(",")+")"}
+function resize(){const r=canvas.getBoundingClientRect();canvas.width=Math.max(1,Math.round(r.width*devicePixelRatio));canvas.height=Math.max(1,Math.round(r.height*devicePixelRatio));schedule()}
+function schedule(){if(!queue){queue=true;requestAnimationFrame(()=>{queue=false;render()})}}
+function render(){
+ const W=canvas.width,H=canvas.height;
+ ctx.fillStyle=$("bg").value;ctx.fillRect(0,0,W,H);
+ if(!terrain)return;
+ const {rows:h,cols:w,elevation:z,bounds:b}=terrain; const dx=b[2]-b[0],dy=b[3]-b[1],span=Math.max(dx,dy),ex=Number($("exag").value);
+ if(view==="2d"){
+   const s=Math.min(W/dx,H/dy)*.90*zoom,ww=dx*s,hh=dy*s,ox=(W-ww)/2,oy=(H-hh)/2;
+   for(let r=0;r<h;r++)for(let c=0;c<w;c++){let id=r*w+c;if(z[id]===null)continue;ctx.fillStyle=paint(color(id));ctx.fillRect(ox+c*ww/w,oy+r*hh/h,ww/w+.5,hh/h+.5)}
+   return;
+ }
+ const tilt=rad(Number($("tilt").value)),cos=Math.cos(angle),sin=Math.sin(angle),scale=Math.min(W,H)*.74*zoom,cp=Math.cos(tilt),sp=Math.sin(tilt);
+ const az=rad(Number($("azimuth").value)),alt=rad(Number($("altitude").value));
+ const light=[Math.sin(az)*Math.cos(alt),-Math.cos(az)*Math.cos(alt),Math.sin(alt)];
+ const points=z.map((e,i)=>{if(e===null)return null;let x=((i%w+.5)/w-.5)*dx/span,y=((Math.floor(i/w)+.5)/h-.5)*dy/span,v=(e-terrain.min)/span*ex;let xr=x*cos-y*sin,yr=x*sin+y*cos;return [W/2+xr*scale,H/2+(yr*sp-v*cp)*scale,yr*cp+v*sp,x,y,v]});
+ const faces=[];
+ function face(a,b,c){let p=points[a],q=points[b],r=points[c];if(!p||!q||!r)return;let u=q.slice(3).map((v,i)=>v-p[i+3]),v=r.slice(3).map((n,i)=>n-p[i+3]);let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];if(n[2]<0)n=n.map(k=>-k);let len=Math.hypot(...n)||1;let lum=.56+.50*Math.max(0,n.reduce((s,k,i)=>s+k*light[i],0)/len);faces.push({p,q,r,depth:(p[2]+q[2]+r[2])/3,c:paint(color(a),lum)})}
+ const step=drag?2:1;
+ for(let r=0;r<h-1;r+=step)for(let c=0;c<w-1;c+=step){let rr=Math.min(r+step,h-1),cc=Math.min(c+step,w-1),a=r*w+c,b=r*w+cc,d=rr*w+c,e=rr*w+cc;face(a,b,d);face(b,e,d)}
+ faces.sort((a,b)=>a.depth-b.depth);
+ for(const f of faces){ctx.beginPath();ctx.moveTo(f.p[0],f.p[1]);ctx.lineTo(f.q[0],f.q[1]);ctx.lineTo(f.r[0],f.r[1]);ctx.closePath();ctx.fillStyle=f.c;ctx.fill();ctx.strokeStyle=f.c;ctx.lineWidth=.55;ctx.stroke()}
+}
+function reset(){angle=-.65;zoom=1;$("tilt").value=45;schedule()}
+function setTerrain(t,isDemo){terrain=t;$("empty").style.display="none";$("export").disabled=false;$("sceneName").textContent=isDemo?(english?"Synthetic demo":"Demonstração sintética"):t.source.name; $("meta").replaceChildren(); for(const [k,v] of Object.entries({CRS:t.crs,Grid:t.cols+" × "+t.rows,"Min / Max":t.min.toFixed(1)+" / "+t.max.toFixed(1)+" m","Pixel":t.pixel_size.map(x=>x.toFixed(1)).join(" × ")+" m","Coverage":t.coverage===null?"—":(t.coverage*100).toFixed(1)+"%"})){let div=document.createElement("div"),b=document.createElement("b");b.textContent=k+": ";div.append(b,document.createTextNode(v));$("meta").append(div)}reset();$("status").textContent=english?"Terrain ready":"Terreno pronto"}
+async function load(url,options,isDemo){$("status").textContent=english?"Processing…":"Processando…";try{const response=await fetch(url,options);let t=await response.json();if(!response.ok)throw Error(typeof t.detail==="string"?t.detail:"Invalid data");setTerrain(t,isDemo)}catch(e){$("status").textContent=e.message}}
+$("demo").onclick=()=>load("/api/demo",{},true);
+$("upload").onsubmit=e=>{e.preventDefault();let fd=new FormData(e.target);load("/api/terrain",{method:"POST",body:fd},false)};
+for(let id of ["palette","overlay","opacity","exag","tilt","azimuth","altitude","bg"])$(id).addEventListener("input",()=>{$("exagValue").value=$("exag").value+"×";schedule()});
+$("view3").onclick=()=>{view="3d";$("view3").classList.add("selected");$("view2").classList.remove("selected");schedule()};
+$("view2").onclick=()=>{view="2d";$("view2").classList.add("selected");$("view3").classList.remove("selected");schedule()};
+$("reset").onclick=reset;
+canvas.addEventListener("pointerdown",e=>{if(view!=="3d")return;drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener("pointermove",e=>{if(!drag)return;angle+=(e.clientX-drag.x)*.01;$("tilt").value=Math.min(85,Math.max(15,Number($("tilt").value)+(e.clientY-drag.y)*.20));drag={x:e.clientX,y:e.clientY};schedule()});
+for(let type of ["pointerup","pointercancel"])canvas.addEventListener(type,()=>{drag=null;schedule()});
+canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(.35,Math.min(4,zoom*Math.exp(-e.deltaY*.001)));schedule()},{passive:false});
+$("export").onclick=()=>{render();canvas.toBlob(blob=>{if(!blob)return;let a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="georender-map.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},"image/png")};
+const dictionary={data:"Geographic data",dem:"DEM (one-band GeoTIFF)",texture:"Texture (optional)",extent:"Unreferenced image: matches the preview extent exactly",resample:"Texture resampling",nearest:"Nearest neighbour",resolution:"Mesh resolution",process:"Process terrain",hint:"Processed locally. Elevations must be metres. Files up to 100 MB.",reset:"Reset view",empty:"Your terrain starts here",empty2:"Import a DEM or load the synthetic demonstration.",navigation:"Drag to orbit · Scroll to zoom",style:"Appearance",palette:"Palette",overlay:"Show texture",opacity:"Texture opacity",terrain:"Terrain",exaggeration:"Vertical exaggeration",tilt:"Camera inclination",light:"Lighting",azimuth:"Azimuth",altitude:"Sun altitude",background:"Background",disclaimer:"Visual preview. Perspective imagery is not georeferenced."};
+const originals=new Map([...document.querySelectorAll("[data-t]")].map(el=>[el,el.textContent]));
+$("language").onclick=()=>{english=!english;document.documentElement.lang=english?"en":"pt-BR";for(const [el,pt] of originals)el.textContent=english?dictionary[el.dataset.t]:pt;$("demo").textContent=english?"Load demonstration":"Carregar demonstração";$("export").textContent=english?"Export PNG":"Exportar PNG";$("language").textContent=english?"PT":"EN"};
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+// Read-only hosted demo; local application retains import functionality.
+fetch("/api/config").then(r=>r.json()).then(c=>{
+ if(c.hosted_demo){$("hostedNotice").hidden=false;$("upload").hidden=true;load("/api/demo",{},true)}
+}).catch(()=>{});
