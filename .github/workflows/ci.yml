@@ -20,3 +20,6 @@ jobs:
         with:
           node-version: '22'
       - run: node --check web/viewer.js
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

@@ -1,6 +1,6 @@
 # GeoRender Studio 3D
 
-Open-source, local-first GIS terrain visualization and spatial raster alignment for researchers, planners, students and developers. **Version 0.1.0 — initial MVP.**
+Open-source, local-first GIS terrain visualization and spatial raster alignment for researchers, planners, students and developers. **Version 0.2.0 — private browser import.**
 
 [Português](#português) · [English](#english) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
@@ -60,13 +60,23 @@ Exporte o MDE em GeoTIFF com uma banda e valores de elevação reais; não use u
 
 ## Known limitations / Limitações
 
-This is not a production scientific rendering engine. Preview max 180 pixels per dimension; inputs max 25 million pixels and 100 MB each. No advanced GPU engine, QGIS plugin, online DEM download, full layout editor, 4K tiled rendering, vector ingestion or worldfile controls yet. No georeferencing is attached to perspective PNG. Elevation units must be metres; vertical datum conversion is not implemented. Geographic source CRSs are mapped to a local metric projection for suitable regional footprints; confirm suitability for scientific use. The renderer is an orthographic visual approximation. No automatic acquisition of real Minas Gerais data. Local server only; not hardened for public hosting.
+This is not a production scientific rendering engine. Preview max 180 pixels per dimension; inputs max 25 million pixels and 100 MB each. No advanced GPU engine, QGIS plugin, online DEM download, full layout editor, 4K tiled rendering, vector ingestion or worldfile controls yet. No georeferencing is attached to perspective PNG. Elevation units must be metres; vertical datum conversion is not implemented. Geographic source CRSs are mapped to a local metric projection for suitable regional footprints; confirm suitability for scientific use. The renderer is an orthographic visual approximation. No automatic acquisition of real Minas Gerais data. The GDAL upload API is local-only; the public server serves the interface and synthetic demo. User files are processed in a Web Worker without an upload.
 
-Core/API tests passed in the development environment. Browser end-to-end testing was attempted but the installed Chromium binary was missing. Visual UI and Windows/macOS still require manual testing.
+Core/API and browser processing unit tests passed in the development environment. Visual browser interaction and Windows/macOS still require manual testing.
 
 ## Online demonstration / Demonstração online
 
-The public Render deployment uses synthetic data only; arbitrary uploads are disabled in hosted mode. Install locally for your own DEM and texture files. For hosted mode, set `GEORENDER_HOSTED_DEMO=1` and serve with `uvicorn app:app --host 0.0.0.0 --port $PORT`. Health endpoint: `/healthz`.
+The public Render deployment supports private, browser-side import of GeoTIFF DEMs and RGB/RGBA GeoTIFF or PNG/JPEG textures. No user raster is uploaded. The GDAL API remains blocked in hosted mode. The browser supports north-up PixelIsArea GeoTIFF, EPSG:4326/4674/3857, WGS84 UTM and SIRGAS 2000 UTM south zones 18–25. Unsupported CRSs, internal masks and rotated grids are rejected explicitly; use the local GDAL API or QGIS to reproject. PNG/JPEG requires explicit matching-extent confirmation. Elevation scale/offset and vertical datum conversion are not applied in the browser; use actual metre-valued DEMs. Local GDAL is available as an alternative. For hosted mode, set `GEORENDER_HOSTED_DEMO=1` and serve with `uvicorn app:app --host 0.0.0.0 --port $PORT`. Health endpoint: `/healthz`.
+
+## Browser development
+
+```bash
+npm ci
+npm test
+npm run build
+```
+
+The worker bundle is committed so Python-only installs do not require Node. See THIRD_PARTY_NOTICES.md for dependency licenses.
 
 ## License
 
