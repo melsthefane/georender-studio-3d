@@ -1,4 +1,9 @@
 # Changelog
+## 0.3.0 — Shaded relief and print composition
+- Original Horn-gradient lighting, bounded directional shadows, local horizon occlusion, grayscale relief view, three light presets and three new palettes.
+- Transparent PNG, six aspect choices, 72–600 DPI metadata and 8K long-edge output within a 40 MP cap.
+- Seven new JavaScript tests for shading, export dimensions and PNG metadata.
+- Credit to TopoRender for feature inspiration; no source code copied.
 ## 0.2.0 — Private browser import
 - Decode common GeoTIFFs and align RGB(A) overlays entirely in a Web Worker; no server upload.
 - Explicit CRS constraints, NoData, transparency and overlap checks.

@@ -1,6 +1,6 @@
 {
   "name": "georender-studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Open-source, local-first GIS terrain visualization and spatial raster alignment for researchers, planners, students and developers. **Version 0.1.0 — initial MVP.**",
   "directories": {
     "doc": "docs",
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "build": "esbuild client/import-worker.mjs --bundle --minify --platform=browser --format=iife --legal-comments=linked --outfile=web/import-worker.js",
-    "test": "node --test tests/browser.test.mjs"
+    "test": "node --test tests/*.test.mjs"
   },
   "repository": {
     "type": "git",
@@ -18,7 +18,7 @@
   "keywords": [],
   "author": "",
   "license": "MIT",
-  "type": "commonjs",
+  "type": "module",
   "bugs": {
     "url": "https://github.com/melsthefane/georender-studio-3d/issues"
   },
