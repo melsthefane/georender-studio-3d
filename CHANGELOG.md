@@ -1,4 +1,6 @@
 # Changelog
+## 0.6.2 — Safe reference map fallback
+- Disable direct OpenStreetMap raster tiles after access denial; non-WebGL mode displays only the study-area outline without tile requests.
 ## 0.6.1 — Non-WebGL reference map
 - OpenStreetMap raster fallback for browsers lacking WebGL; explicit provider selection and no tile export/prefetch.
 ## 0.6.0 — WebGIS reference maps and creative design

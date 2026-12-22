@@ -1,6 +1,6 @@
 # GeoRender Studio 3D
 
-Open-source, local-first GIS terrain visualization and spatial raster alignment for researchers, planners, students and developers. **Version 0.6.1 — online reference maps and creative cartography.**
+Open-source, local-first GIS terrain visualization and spatial raster alignment for researchers, planners, students and developers. **Version 0.6.2 — online reference maps and creative cartography.**
 
 [Português](#português) · [English](#english) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
@@ -97,7 +97,7 @@ Conceptual references: [GeoBlender](https://github.com/joewdavies/geoblender) (Q
 
 ## Map design and optional WebGIS context
 
-- The optional **Mapa-base** panel provides four OpenFreeMap styles (Positron, Liberty, Bright, Dark), using MapLibre GL JS 5.9.0 (BSD-3-Clause), loaded from a version-pinned CDN with subresource integrity inside a sandboxed iframe. Attribution remains visible. No key, account or paid service is needed. OpenStreetMap standard raster tiles (Leaflet 1.9.4, BSD-2-Clause, CDN with SRI) provide a non-WebGL fallback, with attribution and interactive viewing only per https://operations.osmfoundation.org/policies/tiles/. No offline export or prefetch. The map is for interactive context and is intentionally not included in PNG/OBJ exports or used as a DEM. It is not a satellite imagery service.
+- The optional **Mapa-base** panel provides four OpenFreeMap styles (Positron, Liberty, Bright, Dark), using MapLibre GL JS 5.9.0 (BSD-3-Clause), loaded from a version-pinned CDN with subresource integrity inside a sandboxed iframe. Attribution remains visible. No key, account or paid service is needed. For browsers without WebGL, Leaflet 1.9.4 (BSD-2-Clause, CDN with SRI) displays the study boundary without background tiles. Direct OpenStreetMap raster tiles are disabled after a provider access denial. The map is for interactive context and is intentionally not included in PNG/OBJ exports or used as a DEM. It is not a satellite imagery service.
 - Your geographic files stay local. Opening the optional reference map sends tile requests to the external provider for the viewed area; an approximate transformed terrain footprint is passed to the isolated viewer only after clicking the button. No MDE, texture, or vector feature attributes are sent. Closing the panel unloads it. Service availability is not guaranteed.
 - Original visual tools inspired by [Anita Graser's vintage map tutorial](https://anitagraser.com/2013/07/29/vintage-map-design-using-qgis/) and [elevation blending](https://anitagraser.com/2013/12/23/vienna-elevation-model/), and [John Nelson's cartimagery tutorial](https://www.esri.com/arcgis-blog/products/arcgis-pro/mapping/blending-a-balance-between-imagery-and-cartography-cartimagery) and [multidirectional hillshade ideas](https://www.esri.com/arcgis-blog/products/arcgis-pro/mapping/hack-a-silky-hillshade-in-arcgis-pro-with-effects-and-blends-and-gumption). No tutorial artwork, proprietary styles or code are copied.
 - Texture blend modes: normal, multiply, screen, overlay, soft light; custom three-stop ramp; tinted relief in 2D; approximate three-direction lighting; vector glow in 2D; paper, pastel and night presets. Visual effects do not change source elevations or slope/aspect classes.
