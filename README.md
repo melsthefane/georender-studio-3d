@@ -1,6 +1,6 @@
 # GeoRender Studio 3D
 
-Open-source, local-first GIS terrain visualization and spatial raster alignment for researchers, planners, students and developers. **Version 0.3.0 — shaded terrain and print composition.**
+Open-source, local-first GIS terrain visualization and spatial raster alignment for researchers, planners, students and developers. **Version 0.4.0 — simplified cartography and GIS preview analysis.**
 
 [Português](#português) · [English](#english) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
@@ -60,7 +60,7 @@ Exporte o MDE em GeoTIFF com uma banda e valores de elevação reais; não use u
 
 ## Known limitations / Limitações
 
-This is not a production scientific rendering engine. Preview max 180 pixels per dimension; inputs max 25 million pixels and 100 MB each. No native-resolution lighting, advanced GPU engine, QGIS plugin, online DEM download, full layout editor, tiled rendering, vector ingestion or worldfile controls yet. No georeferencing is attached to perspective PNG. Elevation units must be metres; vertical datum conversion is not implemented. Geographic source CRSs are mapped to a local metric projection for suitable regional footprints; confirm suitability for scientific use. The renderer is an orthographic visual approximation. No automatic acquisition of real Minas Gerais data. The GDAL upload API is local-only; the public server serves the interface and synthetic demo. User files are processed in a Web Worker without an upload.
+This is not a production scientific rendering engine. Preview max 180 pixels per dimension; inputs max 25 million pixels and 100 MB each. No native-resolution lighting, advanced GPU engine, QGIS plugin, online DEM download, freeform layout editor, tiled rendering, vector ingestion or worldfile controls yet. No georeferencing is attached to perspective PNG. Elevation units must be metres; vertical datum conversion is not implemented. Geographic source CRSs are mapped to a local metric projection for suitable regional footprints; confirm suitability for scientific use. The renderer is an orthographic visual approximation. No automatic acquisition of real Minas Gerais data. The GDAL upload API is local-only; the public server serves the interface and synthetic demo. User files are processed in a Web Worker without an upload.
 
 Core/API and browser processing unit tests passed in the development environment. Visual browser interaction and Windows/macOS still require manual testing.
 
@@ -75,6 +75,18 @@ Version 0.3 adds a separate grayscale hillshade view and shaded 3D textures. The
 Export formats: current canvas, 16:9, 3:2, 1:1, 4:5 and 9:16; optional PNG transparency; embedded 72, 150, 300 or 600 DPI. 8K is available for sufficiently wide/tall formats within a 40-million-pixel allocation limit. More output pixels do not increase the underlying elevation mesh resolution. Export remains an unreferenced illustration; scale bar is only shown in north-up 2D modes.
 
 Inspiration: [TopoRender by Victor Vasconcelos](https://github.com/victorvasconcel0s/TopoRender) (MIT), particularly relief shading, lighting controls and print composition. GeoRender implements its own browser algorithms and interface; no TopoRender source code was copied. Its native-resolution Numba renderer, physical ocean, clouds and global illumination are not implemented in GeoRender.
+
+## Simple cartography and GIS analysis / Cartografia e análise GIS
+
+- Five original one-click scene presets: elevation atlas, golden relief, monochromatic engraving, terrain block and illuminated thematic overlay. Presets change presentation, not source elevation values.
+- The engraving mode uses one selectable ink and two discrete crosshatch directions derived from lighting thresholds; it does not use a continuous color ramp.
+- North-up 2D slope (percentage classes) and downhill aspect (eight compass sectors), computed using Horn derivatives on the **metric preview grid**, without vertical exaggeration. Flat aspect and NoData/border derivatives remain undefined.
+- Preview contour lines use piecewise-linear triangular interpolation, selectable metre interval and a bounded number of levels; no contour vector export yet.
+- Select two points in the 2D map to plot a topographic cross-section and export CSV with distance, projected coordinates, altitude and CRS. Missing elevations are left blank.
+- Export the existing preview mesh as OBJ, in local metric coordinates, with CRS and origin documented in comments, optional visual exaggeration and NoData faces omitted. This is an open surface, not a watertight print model; no texture/MTL export.
+- Optional print composition includes title, subtitle, source/author, CRS, slope/aspect legend or altitude range, and north-up scale bar. The PNG is not georeferenced. The 3D block walls are decorative; they do not change the mesh or elevations.
+
+Conceptual references: [GeoBlender](https://github.com/joewdavies/geoblender) (QGIS preparation and simplified orthographic scene workflow), [rayshader](https://github.com/tylermorganwall/rayshader) (terrain overlays, block visualization and model export), and [Monochromatic Maps](https://github.com/maptimelex/monochromatic-maps) (single-ink hatching). All implementation and assets are original; third-party tutorial content and code are not redistributed. Professional quantitative analysis should use the original full-resolution DEM, for example in QGIS. This is a preview-grid analysis tool.
 
 ## Browser development
 

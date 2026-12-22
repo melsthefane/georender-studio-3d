@@ -1,7 +1,8 @@
 import {relief,outputDimensions,pngDpi} from "./relief.mjs";
+import {derivatives,slopeClass,slopeColors,aspectColors,profile,profileCSV,contours,terrainOBJ} from "./gis.mjs";
 const $=id=>document.getElementById(id), canvas=$("scene"), ctx=canvas.getContext("2d");
 const palettes={terrain:[[37,78,75],[87,139,87],[190,182,125],[146,112,83],[240,235,218]],viridis:[[68,1,84],[59,82,139],[33,145,140],[94,201,97],[253,231,37]],desert:[[69,54,60],[155,96,70],[216,150,85],[247,219,159]],gray:[[34,38,42],[240,240,240]],ocean:[[11,40,81],[22,103,149],[91,208,187],[228,248,230]],alpine:[[32,74,64],[104,145,104],[166,158,138],[227,231,235]],copper:[[54,48,55],[139,78,55],[211,143,91],[253,234,191]],forest:[[24,56,51],[51,103,78],[135,159,101],[212,208,155]]};
-let terrain=null,view="3d",angle=-.65,zoom=1,drag=null,queue=false,english=false,panX=0,panY=0,worker=null,processing=false;
+let terrain=null,view="3d",angle=-.65,zoom=1,drag=null,queue=false,english=false,panX=0,panY=0,worker=null,processing=false,analysis=null,profilePoints=[],profileRows=null,profilePicking=false,contourCache=null,contourError="";
 const rad=d=>d*Math.PI/180, lerp=(a,b,t)=>a+(b-a)*t;
 function palette(t){const c=palettes[$("palette").value],p=Math.max(0,Math.min(.999999,t))*(c.length-1),i=Math.floor(p);return c[i].map((v,j)=>lerp(v,c[i+1][j],p-i))}
 function color(idx){let e=terrain.elevation[idx];let c=palette((e-terrain.min)/(terrain.max-terrain.min||1));if(terrain.texture && $("overlay").checked){let tex=terrain.texture[idx],a=tex[3]/255*Number($("opacity").value)/100;c=c.map((v,j)=>lerp(v,tex[j],a))}return c}
@@ -12,16 +13,50 @@ let shadingCache=null;
 function getShading(){const params={azimuth:+$("azimuth").value,altitude:+$("altitude").value,exaggeration:+$("exag").value,shadow:+$("shadow").value/100,occlusion:+$("ao").value/100,strength:+$("contrast").value/100};const key=JSON.stringify(params);if(shadingCache?.terrain===terrain&&shadingCache.key===key)return shadingCache.value;const value=relief(terrain,params);shadingCache={terrain,key,value};return value}
 function render(target=canvas){
  const ctx=target.getContext("2d"),W=target.width,H=target.height;
+ ctx.clearRect(0,0,W,H);
+ if(target!==canvas&&$("layout").checked&&terrain){
+  const margin=Math.round(Math.min(W,H)*.045),head=Math.round(H*.145),foot=Math.round(H*.13),innerW=W-2*margin,innerH=H-head-foot;
+  ctx.fillStyle="#f5f3ed";ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(margin,head);ctx.beginPath();ctx.rect(0,0,innerW,innerH);ctx.clip();renderScene(target,ctx,innerW,innerH);ctx.restore();
+  ctx.fillStyle="#20342f";ctx.font="bold "+Math.round(head*.36)+"px system-ui";ctx.fillText($("mapTitle").value||"GeoRender — Mapa de relevo",margin,head*.49,innerW);
+  ctx.font=Math.round(head*.17)+"px system-ui";ctx.fillText($("mapSubtitle").value||terrain.source.name,margin,head*.78,innerW);
+  const product=$("product").value,legend=view!=="3d"&&$("hatch").checked?"Hachuras de relevo":view==="2d"&&product==="slope"?"Declividade (%)":view==="2d"&&product==="aspect"?"Orientação de vertentes":view==="3d"?"Vista 3D · exagero "+$("exag").value+"×":view==="hill"?"Relevo sombreado":"Mapa 2D";
+  ctx.font="bold "+Math.round(foot*.16)+"px system-ui";ctx.fillText(legend+" · "+terrain.crs,margin,H-foot+foot*.23,innerW);
+  if(view==="2d"&&product==="slope"&&!$("hatch").checked){const labels=["0–3","3–8","8–20","20–45","45–75","≥75"],sw=innerW/6;for(let i=0;i<6;i++){ctx.fillStyle=slopeColors[i];ctx.fillRect(margin+i*sw,H-foot+foot*.34,sw*.9,foot*.12);ctx.fillStyle="#20342f";ctx.font=Math.round(foot*.13)+"px system-ui";ctx.fillText(labels[i],margin+i*sw,H-foot+foot*.62,sw*.9)}}
+  else if(view==="2d"&&product==="aspect"&&!$("hatch").checked){const labels=["N","NE","E","SE","S","SW","W","NW"],sw=innerW/8;for(let i=0;i<8;i++){ctx.fillStyle=aspectColors[i];ctx.fillRect(margin+i*sw,H-foot+foot*.34,sw*.9,foot*.12);ctx.fillStyle="#20342f";ctx.font=Math.round(foot*.13)+"px system-ui";ctx.fillText(labels[i],margin+i*sw,H-foot+foot*.62,sw*.9)}}
+  else if(view!=="hill"&&!$("hatch").checked&&(!terrain.texture||!$("overlay").checked||+$("opacity").value===0)){
+   const colors=palettes[$("palette").value],gradient=ctx.createLinearGradient(margin,0,margin+innerW*.55,0);colors.forEach((c,i)=>gradient.addColorStop(i/(colors.length-1),paint(c)));ctx.fillStyle=gradient;ctx.fillRect(margin,H-foot+foot*.34,innerW*.55,foot*.14);ctx.fillStyle="#20342f";ctx.font=Math.round(foot*.13)+"px system-ui";ctx.fillText(terrain.min.toFixed(0)+" m",margin,H-foot+foot*.67);ctx.textAlign="right";ctx.fillText(terrain.max.toFixed(0)+" m",margin+innerW*.55,H-foot+foot*.67);ctx.textAlign="left";
+  }else{ctx.fillStyle="#20342f";ctx.font=Math.round(foot*.14)+"px system-ui";ctx.fillText("Elevação: "+terrain.min.toFixed(0)+"–"+terrain.max.toFixed(0)+" m · grade de prévia",margin,H-foot+foot*.56,innerW)}
+  ctx.fillStyle="#52635a";ctx.font=Math.round(foot*.12)+"px system-ui";ctx.fillText($("mapCredit").value||"GeoRender Studio · dados da prévia; fonte não informada",margin,H-foot*.12,innerW);return;
+ }
+ renderScene(target,ctx,W,H);
+}
+function renderScene(target,ctx,W,H){
  ctx.clearRect(0,0,W,H);if(target===canvas||!$("transparent").checked){ctx.fillStyle=$("bg").value;ctx.fillRect(0,0,W,H);}
  if(!terrain)return;
  const {rows:h,cols:w,elevation:z,bounds:b}=terrain; const dx=b[2]-b[0],dy=b[3]-b[1],span=Math.max(dx,dy),ex=Number($("exag").value);
- const shading=view==="2d"?null:getShading();
+ const shading=view==="2d"&&!$("hatch").checked?null:getShading();
  if(view!=="3d"){
    const s=Math.min(W/dx,H/dy)*.90*zoom,ww=dx*s,hh=dy*s,ox=(W-ww)/2+panX*W,oy=(H-hh)/2+panY*H;
-   for(let r=0;r<h;r++)for(let c=0;c<w;c++){let id=r*w+c;if(z[id]===null)continue;ctx.fillStyle=view==="hill"?paint([188,188,188],shading[id]):paint(color(id));ctx.fillRect(ox+c*ww/w,oy+r*hh/h,ww/w+.5,hh/h+.5)}
+   const px=(x)=>ox+(x-b[0])*s,py=(y)=>oy+(b[3]-y)*s,product=$("product").value;
+   if($("hatch").checked){
+    // One ink, two directional line patterns, no tonal color ramps.
+    ctx.save();ctx.fillStyle=$("ink").value;const pitch=Math.max(4,Math.min(W,H)/160);ctx.strokeStyle=$("ink").value;ctx.lineWidth=pitch*.16;
+    for(const [threshold,direction] of [[.96,1],[.69,-1]]){
+     ctx.save();ctx.beginPath();for(let r=0;r<h;r++)for(let c=0;c<w;c++){let i=r*w+c;if(z[i]!==null&&shading[i]<threshold)ctx.rect(ox+c*ww/w,oy+r*hh/h,ww/w+.25,hh/h+.25)}
+     ctx.clip();ctx.beginPath();for(let k=-H;k<W+H;k+=pitch){ctx.moveTo(k,0);ctx.lineTo(k+direction*H,H)}ctx.stroke();ctx.restore();
+    }ctx.restore();
+   }else for(let r=0;r<h;r++)for(let c=0;c<w;c++){let i=r*w+c;if(z[i]===null)continue;let fill=view==="hill"?paint([188,188,188],shading[i]):paint(color(i));
+    if(view==="2d"&&product==="slope")fill=slopeColors[slopeClass(analysis.slope[i])]||null;
+    if(view==="2d"&&product==="aspect")fill=analysis.aspect[i]===null?null:aspectColors[Math.round(analysis.aspect[i]/45)%8];
+    if(fill){ctx.fillStyle=fill;ctx.fillRect(ox+c*ww/w,oy+r*hh/h,ww/w+.5,hh/h+.5)}
+   }
+   if($("contours").checked){const interval=+$("interval").value;if(contourCache?.interval!==interval||contourCache?.terrain!==terrain){try{contourCache={interval,terrain,lines:contours(terrain,interval)};contourError=""}catch(e){contourCache={interval,terrain,lines:[]};contourError=e.message;$("status").textContent=e.message}}
+    ctx.strokeStyle=$("hatch").checked?$("ink").value:"#34423a";ctx.lineWidth=Math.max(.6,Math.min(W,H)/800);ctx.globalAlpha=.8;ctx.beginPath();for(const line of contourCache.lines){ctx.moveTo(px(line.a[0]),py(line.a[1]));ctx.lineTo(px(line.b[0]),py(line.b[1]))}ctx.stroke();ctx.globalAlpha=1;
+   }
+   if(profilePoints.length){ctx.strokeStyle="#e65535";ctx.fillStyle="#e65535";ctx.lineWidth=2;ctx.beginPath();profilePoints.forEach(([x,y],i)=>i?ctx.lineTo(px(x),py(y)):ctx.moveTo(px(x),py(y)));ctx.stroke();for(const [x,y] of profilePoints){ctx.beginPath();ctx.arc(px(x),py(y),4,0,Math.PI*2);ctx.fill()}}
    // North-up grid with a metric scale bar; no perspective scale is implied.
-   let raw=100/s,pow=10**Math.floor(Math.log10(raw)),dist=[1,2,5,10].map(x=>x*pow).reduce((a,b)=>Math.abs(a-raw)<Math.abs(b-raw)?a:b),px=dist*s;
-   ctx.save();ctx.fillStyle="rgba(16,28,36,.85)";ctx.fillRect(16,H-65,Math.max(150,px+24),48);ctx.strokeStyle="#e5edf0";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(28,H-32);ctx.lineTo(28+px,H-32);ctx.moveTo(28,H-38);ctx.lineTo(28,H-26);ctx.moveTo(28+px,H-38);ctx.lineTo(28+px,H-26);ctx.stroke();ctx.fillStyle="#e5edf0";ctx.font="12px system-ui";ctx.fillText(dist>=1000?(dist/1000)+" km":dist+" m",28,H-43);ctx.fillText("↑ N",W-42,28);ctx.restore();
+   let raw=100/s,pow=10**Math.floor(Math.log10(raw)),dist=[1,2,5,10].map(x=>x*pow).reduce((a,b)=>Math.abs(a-raw)<Math.abs(b-raw)?a:b),barPx=dist*s;
+   ctx.save();ctx.fillStyle="rgba(16,28,36,.85)";ctx.fillRect(16,H-65,Math.max(150,barPx+24),48);ctx.strokeStyle="#e5edf0";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(28,H-32);ctx.lineTo(28+barPx,H-32);ctx.moveTo(28,H-38);ctx.lineTo(28,H-26);ctx.moveTo(28+barPx,H-38);ctx.lineTo(28+barPx,H-26);ctx.stroke();ctx.fillStyle="#e5edf0";ctx.font="12px system-ui";ctx.fillText(dist>=1000?(dist/1000)+" km":dist+" m",28,H-43);ctx.fillText("↑ N",W-42,28);ctx.restore();
    return;
  }
  const tilt=rad(Number($("tilt").value)),cos=Math.cos(angle),sin=Math.sin(angle),scale=Math.min(W,H)*.74*zoom/Math.max(1,(terrain.max-terrain.min)/span*ex+.65),cp=Math.cos(tilt),sp=Math.sin(tilt);
@@ -31,11 +66,18 @@ function render(target=canvas){
  function face(a,b,c){let p=points[a],q=points[b],r=points[c];if(!p||!q||!r)return;let lum=(shading[a]+shading[b]+shading[c])/3;faces.push({p,q,r,depth:(p[2]+q[2]+r[2])/3,c:paint(color(a),lum)})}
  const step=drag?2:1;
  for(let r=0;r<h-1;r+=step)for(let c=0;c<w-1;c+=step){let rr=Math.min(r+step,h-1),cc=Math.min(c+step,w-1),a=r*w+c,b=r*w+cc,d=rr*w+c,e=rr*w+cc;face(a,b,d);face(b,e,d)}
+ if($("block").checked){
+  const floor=(terrain.min-(terrain.min+terrain.max)/2)/span*ex-.045;
+  function down(p){let delta=p[5]-floor;return [p[0],p[1]+delta*cp*scale,p[2]-delta*sp,p[3],p[4],floor]}
+  function wall(a,b){const p=points[a],q=points[b];if(!p||!q)return;const u=down(p),v=down(q);for(const [x,y,z] of [[p,q,u],[q,v,u]])faces.push({p:x,q:y,r:z,depth:(x[2]+y[2]+z[2])/3,c:"#665c50"})}
+  for(let c=0;c<w-1;c++){wall(c,c+1);wall((h-1)*w+c,(h-1)*w+c+1)}
+  for(let r=0;r<h-1;r++){wall(r*w,(r+1)*w);wall(r*w+w-1,(r+1)*w+w-1)}
+ }
  faces.sort((a,b)=>a.depth-b.depth);
  for(const f of faces){ctx.beginPath();ctx.moveTo(f.p[0],f.p[1]);ctx.lineTo(f.q[0],f.q[1]);ctx.lineTo(f.r[0],f.r[1]);ctx.closePath();ctx.fillStyle=f.c;ctx.fill();ctx.strokeStyle=f.c;ctx.lineWidth=.55;ctx.stroke()}
 }
 function reset(){angle=-.65;zoom=1;panX=0;panY=0;$("tilt").value=45;schedule()}
-function setTerrain(t,isDemo){terrain=t;$("empty").style.display="none";$("export").disabled=false;$("sceneName").textContent=isDemo?(english?"Synthetic demo":"Demonstração sintética"):t.source.name; $("meta").replaceChildren(); for(const [k,v] of Object.entries({CRS:t.crs,Grid:t.cols+" × "+t.rows,"Min / Max":t.min.toFixed(1)+" / "+t.max.toFixed(1)+" m","Pixel":t.pixel_size.map(x=>x.toFixed(1)).join(" × ")+" m","Coverage":t.coverage===null?"—":(t.coverage*100).toFixed(1)+"%"})){let div=document.createElement("div"),b=document.createElement("b");b.textContent=k+": ";div.append(b,document.createTextNode(v));$("meta").append(div)}reset();$("status").textContent=english?"Terrain ready":"Terreno pronto"}
+function setTerrain(t,isDemo){terrain=t;analysis=derivatives(t);profilePoints=[];profileRows=null;profilePicking=false;$("profile").classList.remove("active");$("profileResult").hidden=true;$("profile").disabled=false;$("obj").disabled=false;$("empty").style.display="none";$("export").disabled=false;$("sceneName").textContent=isDemo?(english?"Synthetic demo":"Demonstração sintética"):t.source.name; $("meta").replaceChildren(); for(const [k,v] of Object.entries({CRS:t.crs,Grid:t.cols+" × "+t.rows,"Min / Max":t.min.toFixed(1)+" / "+t.max.toFixed(1)+" m","Pixel":t.pixel_size.map(x=>x.toFixed(1)).join(" × ")+" m","Coverage":t.coverage===null?"—":(t.coverage*100).toFixed(1)+"%"})){let div=document.createElement("div"),b=document.createElement("b");b.textContent=k+": ";div.append(b,document.createTextNode(v));$("meta").append(div)}reset();$("status").textContent=english?"Terrain ready":"Terreno pronto"}
 async function load(url,options,isDemo){$("status").textContent=english?"Processing…":"Processando…";try{const response=await fetch(url,options);let t=await response.json();if(!response.ok)throw Error(typeof t.detail==="string"?t.detail:"Invalid data");setTerrain(t,isDemo)}catch(e){$("status").textContent=e.message}}
 $("demo").onclick=()=>load("/api/demo",{},true);
 $("upload").onsubmit=e=>{
@@ -54,19 +96,51 @@ $("upload").onsubmit=e=>{
   worker.postMessage({dem,texture:texture?.size?texture:null,assumeExtent:fd.has("assume_extent"),method:fd.get("method"),size:Number(fd.get("size"))});
  }catch(err){$("status").textContent=err.message;finish()}
 };
-for(let id of ["palette","overlay","opacity","exag","tilt","azimuth","altitude","bg","shadow","ao","contrast"])$(id).addEventListener("input",()=>{$("exagValue").value=$("exag").value+"×";schedule()});
-for(const [id,mode] of [["view3","3d"],["view2","2d"],["viewHill","hill"]])$(id).onclick=()=>{view=mode;for(const other of ["view3","view2","viewHill"])$(other).classList.toggle("selected",other===id);schedule()};
+for(let id of ["palette","overlay","opacity","exag","tilt","azimuth","altitude","bg","shadow","ao","contrast","hatch","ink","block","contours","interval"])$(id).addEventListener("input",()=>{$("exagValue").value=$("exag").value+"×";schedule()});
+function updateLegend(){
+ const el=$("analysisLegend"),product=$("product").value;el.replaceChildren();el.hidden=view!=="2d"||product==="height"||$("hatch").checked;
+ if(el.hidden)return;
+ const colors=product==="slope"?slopeColors:aspectColors,labels=product==="slope"?["0–3%","3–8%","8–20%","20–45%","45–75%","≥75%"]:["N","NE","E","SE","S","SW","W","NW"];
+ colors.forEach((color,i)=>{const row=document.createElement("div"),sw=document.createElement("span");sw.className="swatch";sw.style.background=color;row.append(sw,document.createTextNode(labels[i]));el.append(row)});
+}
+function setView(mode){view=mode;for(const [id,v] of [["view3","3d"],["view2","2d"],["viewHill","hill"]])$(id).classList.toggle("selected",mode===v);if(mode==="3d"){profilePicking=false;$("profile").classList.remove("active")}updateLegend();schedule()}
+for(const [id,mode] of [["view3","3d"],["view2","2d"],["viewHill","hill"]])$(id).onclick=()=>setView(mode);
+$("product").onchange=()=>{$("hatch").checked=false;setView("2d")};
+$("hatch").onchange=()=>{if($("hatch").checked)setView("hill");updateLegend();schedule()};
+$("sceneStyle").onchange=()=>{
+ const mode=$("sceneStyle").value;if(mode==="custom")return;
+ const styles={atlas:["terrain","2d",1,315,45,35,25,100,"#e7e5db",false,false,false],golden:["copper","3d",3,270,18,80,45,120,"#17252b",false,false,false],mono:["gray","hill",3,315,30,65,40,120,"#f5f1e5",true,false,false],block:["terrain","3d",3,315,45,55,35,100,"#17252b",false,true,false],geology:["terrain","3d",2,315,50,30,25,85,"#17252b",false,false,true]};
+ const [pal,v,ex,az,alt,sh,ao,con,bg,hatch,block,overlay]=styles[mode];
+ for(const [id,value] of Object.entries({palette:pal,exag:ex,azimuth:az,altitude:alt,shadow:sh,ao,contrast:con,bg,product:"height",preset:"custom"}))$(id).value=value;
+ for(const [id,value] of Object.entries({hatch,block,overlay}))$(id).checked=value;
+ $("exagValue").value=ex+"×";setView(v);
+};
+function downloadText(name,content,mime="text/plain"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([content],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$("obj").onclick=()=>{if(terrain)downloadText("georender-mesh.obj",terrainOBJ(terrain,+$("exag").value))};
+$("profile").onclick=()=>{if(!terrain)return;setView("2d");profilePoints=[];profileRows=null;profilePicking=true;$("profile").classList.add("active");$("profileResult").hidden=true;$("status").textContent="Clique nos dois extremos do perfil no mapa.";schedule()};
+$("clearProfile").onclick=()=>{profilePoints=[];profileRows=null;profilePicking=false;$("profileResult").hidden=true;$("profile").classList.remove("active");schedule()};
+$("profileCSV").onclick=()=>{if(profileRows)downloadText("georender-profile.csv",profileCSV(terrain,profileRows),"text/csv")};
+function drawProfile(){
+ const cc=$("profileChart"),c=cc.getContext("2d"),w=cc.width,h=cc.height; c.clearRect(0,0,w,h);
+ const valid=profileRows.map(p=>p.z).filter(v=>v!==null);if(!valid.length){$("profileStats").textContent="Sem elevações válidas.";return}
+ const lo=Math.min(...valid),hi=Math.max(...valid),len=profileRows.at(-1).distance;let started=false;c.strokeStyle="#83c4a2";c.lineWidth=2;c.beginPath();for(const p of profileRows){if(p.z===null){started=false;continue}const x=8+(w-16)*p.distance/len,y=h-10-(h-20)*(p.z-lo)/(hi-lo||1);if(started)c.lineTo(x,y);else c.moveTo(x,y);started=true}c.stroke();$("profileStats").textContent=len.toFixed(0)+" m · "+lo.toFixed(1)+"–"+hi.toFixed(1)+" m · "+terrain.crs+" · "+valid.length+"/"+profileRows.length+" pontos válidos";
+}
+function pickProfile(e){const rect=canvas.getBoundingClientRect(),W=canvas.width,H=canvas.height,b=terrain.bounds,dx=b[2]-b[0],dy=b[3]-b[1],s=Math.min(W/dx,H/dy)*.90*zoom,ox=(W-dx*s)/2+panX*W,oy=(H-dy*s)/2+panY*H;
+ const x=b[0]+((e.clientX-rect.left)*W/rect.width-ox)/s,y=b[3]-((e.clientY-rect.top)*H/rect.height-oy)/s;
+ if(x<b[0]||x>b[2]||y<b[1]||y>b[3]){$("status").textContent="Clique dentro da extensão do terreno.";return}
+ profilePoints.push([x,y]);if(profilePoints.length===2){try{profileRows=profile(terrain,...profilePoints);profilePicking=false;$("profile").classList.remove("active");$("profileResult").hidden=false;drawProfile();$("status").textContent="Perfil concluído (grade de prévia)."}catch(err){profilePoints=[];$("status").textContent=err.message}}schedule();
+}
 const presets={day:[315,50,45,25,100],gold:[270,18,80,45,120],soft:[315,65,15,20,75]};
 $("preset").onchange=()=>{const values=presets[$("preset").value];if(values){["azimuth","altitude","shadow","ao","contrast"].forEach((id,i)=>$(id).value=values[i]);schedule()}};
 for(const id of ["azimuth","altitude","shadow","ao","contrast"])$(id).addEventListener("input",()=>$("preset").value="custom");
 $("reset").onclick=reset;
-canvas.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,move:view!=="3d"||e.shiftKey};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener("pointerdown",e=>{if(profilePicking){pickProfile(e);return}drag={x:e.clientX,y:e.clientY,move:view!=="3d"||e.shiftKey};canvas.setPointerCapture(e.pointerId)});
 canvas.addEventListener("pointermove",e=>{if(!drag)return;if(drag.move){panX+=(e.clientX-drag.x)/canvas.clientWidth;panY+=(e.clientY-drag.y)/canvas.clientHeight}else{angle+=(e.clientX-drag.x)*.01;$("tilt").value=Math.min(85,Math.max(15,Number($("tilt").value)+(e.clientY-drag.y)*.20))}drag={...drag,x:e.clientX,y:e.clientY};schedule()});
 for(let type of ["pointerup","pointercancel"])canvas.addEventListener(type,()=>{drag=null;schedule()});
 canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(.35,Math.min(4,zoom*Math.exp(-e.deltaY*.001)));schedule()},{passive:false});
 $("export").onclick=async()=>{if(!terrain)return;$("export").disabled=true;try{
  const out=document.createElement("canvas");[out.width,out.height]=outputDimensions(canvas.width,canvas.height,+$("exportSize").value,$("aspect").value);
- render(out);const blob=await new Promise(resolve=>out.toBlob(resolve,"image/png"));if(!blob)throw Error("Não foi possível criar o PNG.");
+ if($("layout").checked&&$("transparent").checked)throw Error("Desative a transparência para exportar uma prancha.");render(out);const blob=await new Promise(resolve=>out.toBlob(resolve,"image/png"));if(!blob)throw Error("Não foi possível criar o PNG.");
  const file=pngDpi(new Uint8Array(await blob.arrayBuffer()),+$("dpi").value),a=document.createElement("a");a.href=URL.createObjectURL(file);a.download="georender-map.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);$("status").textContent=english?"PNG exported":"PNG exportado";
  }catch(e){$("status").textContent=e.message}finally{$("export").disabled=false}};
 const dictionary={hill:"Relief",preset:"Lighting preset",custom:"Custom",day:"Daylight",gold:"Low sun",soft:"Diffuse",shadow:"Terrain shadows",ao:"Valley occlusion",contrast:"Shading strength",exportOptions:"Composition and export",aspect:"PNG aspect ratio",screen:"Current screen",dpi:"Print density (DPI)",transparent:"Transparent PNG background",data:"Geographic data",dem:"DEM (one-band GeoTIFF)",texture:"Texture (optional)",extent:"Unreferenced image: matches the preview extent exactly",resample:"Texture resampling",nearest:"Nearest neighbour",resolution:"Mesh resolution",process:"Process terrain",hint:"Elevation in metres. Up to 100 MB and 25 million pixels per file. Browser CRS: SIRGAS 2000 / UTM south, WGS84 / UTM, WGS84 and Web Mercator.",privacy:"Files are processed in this browser; no geographic data is sent to the server.",engine:"Import engine",browser:"Browser (private)",server:"Local GDAL API (more CRSs)",reset:"Reset view",empty:"Your terrain starts here",empty2:"Import a DEM or load the synthetic demonstration.",navigation:"Drag to orbit · Shift+drag to pan · Scroll to zoom",style:"Appearance",palette:"Palette",overlay:"Show texture",opacity:"Texture opacity",terrain:"Terrain",exaggeration:"Vertical exaggeration",tilt:"Camera inclination",light:"Lighting",azimuth:"Azimuth",altitude:"Sun altitude",background:"Background",disclaimer:"Visual preview. Perspective imagery is not georeferenced."};

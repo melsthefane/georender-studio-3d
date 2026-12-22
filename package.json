@@ -1,7 +1,7 @@
 {
   "name": "georender-studio",
-  "version": "0.3.0",
-  "description": "Open-source, local-first GIS terrain visualization and spatial raster alignment for researchers, planners, students and developers. **Version 0.1.0 — initial MVP.**",
+  "version": "0.4.0",
+  "description": "Local-first GIS terrain visualization, cartographic composition and preview-grid analysis",
   "directories": {
     "doc": "docs",
     "example": "examples",

@@ -1,4 +1,9 @@
 # Changelog
+## 0.4.0 — Simple cartography and GIS preview tools
+- Five scene presets, monochrome hatching and decorative 3D block sides.
+- Metric preview slope, aspect, contours and two-point terrain profiles with CSV.
+- OBJ terrain mesh export; print sheet title, credits and thematic legends.
+- Six additional GIS tests and mocked canvas UI smoke test; original implementation with conceptual references documented.
 ## 0.3.0 — Shaded relief and print composition
 - Original Horn-gradient lighting, bounded directional shadows, local horizon occlusion, grayscale relief view, three light presets and three new palettes.
 - Transparent PNG, six aspect choices, 72–600 DPI metadata and 8K long-edge output within a 40 MP cap.

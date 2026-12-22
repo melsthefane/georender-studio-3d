@@ -9,3 +9,15 @@
 - **Long-term:** multilingual guides, community governance, real user feedback and compatibility matrix.
 
 Stages are goals, not completed features. Do not claim usage, independent contributors or package downloads until supported by verifiable records.
+
+## Shipped after the initial plan
+
+- **0.3:** shaded relief, sun presets, shadows and PNG print controls.
+- **0.4:** presets for cartographic styling, one-ink hatching, block terrain, slope/aspect, contours, profile CSV, preview OBJ and fixed print layout.
+
+## Next priority
+
+1. Worldfiles and manual registration checks; full-resolution raster validation with public Brazilian datasets.
+2. QGIS connector and user-selectable multilayer GeoJSON/GeoPackage processing.
+3. Export georeferenced analytic rasters/contours, reusable project settings, higher-resolution renderer and GPU.
+4. Optional water, atmosphere, scientific mesh export and native-resolution rendering.
