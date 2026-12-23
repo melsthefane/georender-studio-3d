@@ -82,7 +82,7 @@ function renderScene(target,ctx,W,H){
 }
 function reset(){angle=-.65;zoom=1;panX=0;panY=0;$("tilt").value=45;schedule()}
 function setTerrain(t,isDemo){terrain=t;closeContext();vectorLayers=[];refreshLayers();$("vectorFile").disabled=vectorBusy;analysis=derivatives(t);profilePoints=[];profileRows=null;profilePicking=false;$("profile").classList.remove("active");$("profileResult").hidden=true;$("profile").disabled=false;$("obj").disabled=false;$("empty").style.display="none";$("export").disabled=false;$("sceneName").textContent=isDemo?(english?"Synthetic demo":"Demonstração sintética"):t.source.name; $("meta").replaceChildren(); for(const [k,v] of Object.entries({CRS:t.crs,Grid:t.cols+" × "+t.rows,"Min / Max":t.min.toFixed(1)+" / "+t.max.toFixed(1)+" m","Pixel":t.pixel_size.map(x=>x.toFixed(1)).join(" × ")+" m","Coverage":t.coverage===null?"—":(t.coverage*100).toFixed(1)+"%"})){let div=document.createElement("div"),b=document.createElement("b");b.textContent=k+": ";div.append(b,document.createTextNode(v));$("meta").append(div)}reset();$("status").textContent=english?"Terrain ready":"Terreno pronto"}
-async function load(url,options,isDemo){$("status").textContent=english?"Processing…":"Processando…";try{const response=await fetch(url,options);let t=await response.json();if(!response.ok)throw Error(typeof t.detail==="string"?t.detail:"Invalid data");setTerrain(t,isDemo)}catch(e){$("status").textContent=e.message}}
+async function load(url,options,isDemo){if(processing)return;processing=true;$("process").disabled=true;$("demo").disabled=true;$("status").textContent=english?"Processing…":"Processando…";try{const response=await fetch(url,options);let t=await response.json();if(!response.ok)throw Error(typeof t.detail==="string"?t.detail:"Dados inválidos");setTerrain(t,isDemo)}catch(e){$("status").textContent=e.message}finally{processing=false;$("process").disabled=false;$("demo").disabled=false}}
 $("demo").onclick=()=>load("/api/demo",{},true);
 $("upload").onsubmit=e=>{
  e.preventDefault();if(processing)return;const fd=new FormData(e.target);
@@ -96,7 +96,7 @@ $("upload").onsubmit=e=>{
  const finish=()=>{processing=false;$("process").disabled=false;$("demo").disabled=false;if(worker){worker.terminate();worker=null}};
  try {
   worker=new Worker("/assets/import-worker.js");
-  worker.onmessage=({data})=>{if(data.result)setTerrain(data.result,false);else $("status").textContent=data.error;finish()};
+  worker.onmessage=({data})=>{try{if(data.result)setTerrain(data.result,false);else $("status").textContent=data.error||"Resposta inválida do motor de importação."}catch(e){$("status").textContent=e.message}finally{finish()}};
   worker.onerror=()=>{$("status").textContent=english?"Browser processing failed.":"Falha no processamento local.";finish()};
   worker.postMessage({dem,texture:texture?.size?texture:null,world:world?.size?world:null,textureCRS:"EPSG:"+epsg,assumeExtent:fd.has("assume_extent"),method:fd.get("method"),size:Number(fd.get("size"))});
  }catch(err){$("status").textContent=err.message;finish()}
@@ -164,7 +164,7 @@ $("profileCSV").onclick=()=>{if(profileRows)downloadText("georender-profile.csv"
 function drawProfile(){
  const cc=$("profileChart"),c=cc.getContext("2d"),w=cc.width,h=cc.height; c.clearRect(0,0,w,h);
  const valid=profileRows.map(p=>p.z).filter(v=>v!==null);if(!valid.length){$("profileStats").textContent="Sem elevações válidas.";return}
- const lo=Math.min(...valid),hi=Math.max(...valid),len=profileRows.at(-1).distance;let started=false;c.strokeStyle="#83c4a2";c.lineWidth=2;c.beginPath();for(const p of profileRows){if(p.z===null){started=false;continue}const x=8+(w-16)*p.distance/len,y=h-10-(h-20)*(p.z-lo)/(hi-lo||1);if(started)c.lineTo(x,y);else c.moveTo(x,y);started=true}c.stroke();$("profileStats").textContent=len.toFixed(0)+" m · "+lo.toFixed(1)+"–"+hi.toFixed(1)+" m · "+terrain.crs+" · "+valid.length+"/"+profileRows.length+" pontos válidos";
+ const lo=Math.min(...valid),hi=Math.max(...valid),len=profileRows.at(-1).distance;let started=false;c.strokeStyle="#83c4a2";c.lineWidth=2;c.beginPath();for(const p of profileRows){if(p.z===null){started=false;continue}const x=8+(w-16)*p.distance/(len||1),y=h-10-(h-20)*(p.z-lo)/(hi-lo||1);if(started)c.lineTo(x,y);else c.moveTo(x,y);started=true}c.stroke();$("profileStats").textContent=len.toFixed(0)+" m · "+lo.toFixed(1)+"–"+hi.toFixed(1)+" m · "+terrain.crs+" · "+valid.length+"/"+profileRows.length+" pontos válidos";
 }
 function pickProfile(e){const rect=canvas.getBoundingClientRect(),W=canvas.width,H=canvas.height,b=terrain.bounds,dx=b[2]-b[0],dy=b[3]-b[1],s=Math.min(W/dx,H/dy)*.90*zoom,ox=(W-dx*s)/2+panX*W,oy=(H-dy*s)/2+panY*H;
  const x=b[0]+((e.clientX-rect.left)*W/rect.width-ox)/s,y=b[3]-((e.clientY-rect.top)*H/rect.height-oy)/s;
