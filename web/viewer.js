@@ -33,6 +33,36 @@ function render(target=canvas){
  }
  renderScene(target,ctx,W,H);
 }
+
+let gpu=null,gpuFailed=false;
+const gpuControl=document.createElement("select");
+gpuControl.setAttribute("aria-label","Motor 3D");
+gpuControl.innerHTML='<option value="gpu">WebGL · 3D</option><option value="cpu">Canvas · compatibilidade</option>';
+$("view3").parentElement.after(gpuControl);
+gpuControl.onchange=()=>schedule();
+import("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js").then(T=>{
+ try{const renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});renderer.setPixelRatio(1);gpu={T,renderer};renderer.domElement.addEventListener("webglcontextlost",()=>{gpuFailed=true;gpuControl.value="cpu";schedule()});schedule()}catch(e){gpuFailed=true;gpuControl.value="cpu";gpuControl.options[0].disabled=true}
+}).catch(()=>{gpuFailed=true;gpuControl.value="cpu";gpuControl.options[0].disabled=true});
+function drawGPU(ctx,W,H,target){
+ if(!gpu||gpuFailed||gpuControl.value!=="gpu")return false;
+ const {T,renderer}=gpu,{rows:h,cols:w,elevation:z,bounds:b}=terrain;
+ let geom,mat;
+ try{
+ const dx=b[2]-b[0],dy=b[3]-b[1],span=Math.max(dx,dy),ex=+$("exag").value,mid=(terrain.min+terrain.max)/2;
+ const pos=[],colors=[],indices=[],shade=getShading(),c=new T.Color();
+ for(let i=0;i<z.length;i++){pos.push(((i%w+.5)/w-.5)*dx/span,z[i]===null?0:(z[i]-mid)/span*ex,((Math.floor(i/w)+.5)/h-.5)*dy/span);const rgb=color(i);c.setRGB(...rgb.map(v=>Math.max(0,Math.min(1,v/255))),T.SRGBColorSpace);c.multiplyScalar(z[i]===null?1:Math.max(.15,shade[i]));colors.push(c.r,c.g,c.b)}
+ const tri=(a,b,c)=>{if([a,b,c].every(i=>z[i]!==null))indices.push(a,b,c)};
+ for(let r=0;r<h-1;r++)for(let k=0;k<w-1;k++){let a=r*w+k;tri(a,a+w,a+1);tri(a+1,a+w,a+w+1)}
+ geom=new T.BufferGeometry();geom.setAttribute("position",new T.Float32BufferAttribute(pos,3));geom.setAttribute("color",new T.Float32BufferAttribute(colors,3));geom.setIndex(indices);geom.computeVertexNormals();
+ mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});const scene=new T.Scene();scene.add(new T.Mesh(geom,mat));
+ const aspect=W/H,half=Math.max(1,(terrain.max-terrain.min)/span*ex+.65)/(.74*zoom)*Math.max(1,1/aspect)/2;
+ const cam=new T.OrthographicCamera(-half*aspect,half*aspect,half,-half,.01,100);
+ const tilt=rad(+$("tilt").value);cam.position.set(4*Math.sin(angle)*Math.cos(tilt),4*Math.sin(tilt),4*Math.cos(angle)*Math.cos(tilt));cam.lookAt(0,0,0);
+ const max=renderer.capabilities.maxTextureSize,ratio=Math.min(1,max/W,max/H,Math.sqrt(16000000/(W*H)));renderer.setSize(Math.max(1,Math.floor(W*ratio)),Math.max(1,Math.floor(H*ratio)),false);
+ renderer.setClearColor($("bg").value,target===canvas||!$("transparent").checked?1:0);renderer.render(scene,cam);ctx.drawImage(renderer.domElement,panX*W,panY*H,W,H);return true;
+ }catch(e){gpuFailed=true;gpuControl.value="cpu";$("status").textContent="WebGL indisponível; usando Canvas.";return false}finally{geom?.dispose();mat?.dispose()}
+}
+
 function renderScene(target,ctx,W,H){
  ctx.clearRect(0,0,W,H);if(target===canvas||!$("transparent").checked){ctx.fillStyle=$("bg").value;ctx.fillRect(0,0,W,H);}
  if(!terrain)return;
@@ -63,6 +93,7 @@ function renderScene(target,ctx,W,H){
    ctx.save();ctx.fillStyle="rgba(16,28,36,.85)";ctx.fillRect(16,H-65,Math.max(150,barPx+24),48);ctx.strokeStyle="#e5edf0";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(28,H-32);ctx.lineTo(28+barPx,H-32);ctx.moveTo(28,H-38);ctx.lineTo(28,H-26);ctx.moveTo(28+barPx,H-38);ctx.lineTo(28+barPx,H-26);ctx.stroke();ctx.fillStyle="#e5edf0";ctx.font="12px system-ui";ctx.fillText(dist>=1000?(dist/1000)+" km":dist+" m",28,H-43);ctx.fillText("↑ N",W-42,28);ctx.restore();
    return;
  }
+ if(!$("block").checked && drawGPU(ctx,W,H,target))return;
  const tilt=rad(Number($("tilt").value)),cos=Math.cos(angle),sin=Math.sin(angle),scale=Math.min(W,H)*.74*zoom/Math.max(1,(terrain.max-terrain.min)/span*ex+.65),cp=Math.cos(tilt),sp=Math.sin(tilt);
  
  const points=z.map((e,i)=>{if(e===null)return null;let x=((i%w+.5)/w-.5)*dx/span,y=((Math.floor(i/w)+.5)/h-.5)*dy/span,v=(e-(terrain.min+terrain.max)/2)/span*ex;let xr=x*cos-y*sin,yr=x*sin+y*cos;return [W/2+xr*scale+panX*W,H/2+(yr*sp-v*cp)*scale+panY*H,yr*cp+v*sp,x,y,v]});
