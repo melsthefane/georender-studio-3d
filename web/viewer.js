@@ -3,7 +3,7 @@ import {derivatives,slopeClass,slopeColors,aspectColors,profile,profileCSV,conto
 import {drawVectors,vectorRaster} from "./vector.mjs";
 import {mixColor,tintRelief} from "./design.mjs";
 const $=id=>document.getElementById(id), canvas=$("scene"), ctx=canvas.getContext("2d");
-const palettes={terrain:[[37,78,75],[87,139,87],[190,182,125],[146,112,83],[240,235,218]],viridis:[[68,1,84],[59,82,139],[33,145,140],[94,201,97],[253,231,37]],desert:[[69,54,60],[155,96,70],[216,150,85],[247,219,159]],gray:[[34,38,42],[240,240,240]],ocean:[[11,40,81],[22,103,149],[91,208,187],[228,248,230]],alpine:[[32,74,64],[104,145,104],[166,158,138],[227,231,235]],copper:[[54,48,55],[139,78,55],[211,143,91],[253,234,191]],forest:[[24,56,51],[51,103,78],[135,159,101],[212,208,155]],paper:[[88,101,82],[150,157,110],[207,181,133],[241,225,191]],pastel:[[92,145,164],[151,189,172],[213,201,164],[237,221,204]],night:[[15,27,44],[33,51,75],[68,84,107],[135,148,152]]};
+const palettes={plasma:[[13,8,135],[126,3,168],[204,71,120],[248,149,64],[240,249,33]],magma:[[0,0,4],[81,18,124],[183,55,121],[252,137,97],[252,253,191]],cividis:[[0,32,76],[67,78,108],[124,123,120],[188,174,108],[255,234,70]],terrain:[[37,78,75],[87,139,87],[190,182,125],[146,112,83],[240,235,218]],viridis:[[68,1,84],[59,82,139],[33,145,140],[94,201,97],[253,231,37]],desert:[[69,54,60],[155,96,70],[216,150,85],[247,219,159]],gray:[[34,38,42],[240,240,240]],ocean:[[11,40,81],[22,103,149],[91,208,187],[228,248,230]],alpine:[[32,74,64],[104,145,104],[166,158,138],[227,231,235]],copper:[[54,48,55],[139,78,55],[211,143,91],[253,234,191]],forest:[[24,56,51],[51,103,78],[135,159,101],[212,208,155]],paper:[[88,101,82],[150,157,110],[207,181,133],[241,225,191]],pastel:[[92,145,164],[151,189,172],[213,201,164],[237,221,204]],night:[[15,27,44],[33,51,75],[68,84,107],[135,148,152]]};
 let terrain=null,view="3d",angle=-.65,zoom=1,drag=null,queue=false,english=false,panX=0,panY=0,worker=null,processing=false,analysis=null,profilePoints=[],profileRows=null,profilePicking=false,contourCache=null,contourError="",vectorLayers=[],vectorBusy=false;
 const rad=d=>d*Math.PI/180, lerp=(a,b,t)=>a+(b-a)*t;
 function paletteColors(){return $("palette").value==="custom"?["lowColor","midColor","highColor"].map(id=>[$(id).value.slice(1,3),$(id).value.slice(3,5),$(id).value.slice(5,7)].map(v=>parseInt(v,16))):palettes[$("palette").value]}
@@ -35,6 +35,13 @@ function render(target=canvas){
 }
 
 let gpu=null,gpuFailed=false;
+for(const name of ["plasma","magma","cividis"]){const o=document.createElement("option");o.value=name;o.textContent=name[0].toUpperCase()+name.slice(1);$("palette").append(o)}
+const ramp=document.createElement("div");ramp.style.cssText="height:18px;border-radius:5px;margin:8px 0;border:1px solid #52635a";$("palette").after(ramp);
+function refreshRamp(){ramp.style.background="linear-gradient(90deg,"+paletteColors().map(c=>"rgb("+c.join(",")+")").join(",")+")"}
+for(const id of ["palette","lowColor","midColor","highColor","sceneStyle"])$(id).addEventListener("input",()=>requestAnimationFrame(refreshRamp));refreshRamp();
+const cameraMode=document.createElement("select");cameraMode.innerHTML='<option value="ortho">Ortográfica</option><option value="perspective">Perspectiva</option>';cameraMode.setAttribute("aria-label","Projeção da câmera");$("tilt").after(cameraMode);cameraMode.onchange=schedule;
+const materialMode=document.createElement("select");materialMode.innerHTML='<option value="map">Cartográfico</option><option value="clay">Argila branca</option><option value="stone">Pedra</option>';materialMode.setAttribute("aria-label","Material 3D");cameraMode.after(materialMode);materialMode.onchange=schedule;
+
 const gpuControl=document.createElement("select");
 gpuControl.setAttribute("aria-label","Motor 3D");
 gpuControl.innerHTML='<option value="gpu">WebGL · 3D</option><option value="cpu">Canvas · compatibilidade</option>';
@@ -54,9 +61,9 @@ function drawGPU(ctx,W,H,target){
  const tri=(a,b,c)=>{if([a,b,c].every(i=>z[i]!==null))indices.push(a,b,c)};
  for(let r=0;r<h-1;r++)for(let k=0;k<w-1;k++){let a=r*w+k;tri(a,a+w,a+1);tri(a+1,a+w,a+w+1)}
  geom=new T.BufferGeometry();geom.setAttribute("position",new T.Float32BufferAttribute(pos,3));geom.setAttribute("color",new T.Float32BufferAttribute(colors,3));geom.setIndex(indices);geom.computeVertexNormals();
- mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});const scene=new T.Scene();scene.add(new T.Mesh(geom,mat));
+ mat=materialMode.value==="map"?new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}):new T.MeshStandardMaterial({color:materialMode.value==="clay"?0xe9e4db:0x92948e,roughness:.9,side:T.DoubleSide});const scene=new T.Scene();scene.add(new T.Mesh(geom,mat));scene.add(new T.HemisphereLight(0xffffff,0x777064,1.5));const sun=new T.DirectionalLight(0xffffff,2);const az=rad(+$("azimuth").value),alt=rad(+$("altitude").value);sun.position.set(Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt));scene.add(sun);
  const aspect=W/H,half=Math.max(1,(terrain.max-terrain.min)/span*ex+.65)/(.74*zoom)*Math.max(1,1/aspect)/2;
- const cam=new T.OrthographicCamera(-half*aspect,half*aspect,half,-half,.01,100);
+ const cam=cameraMode.value==="perspective"?new T.PerspectiveCamera(2*Math.atan(half/4)*180/Math.PI,aspect,.01,100):new T.OrthographicCamera(-half*aspect,half*aspect,half,-half,.01,100);
  const tilt=rad(+$("tilt").value);cam.position.set(4*Math.sin(angle)*Math.cos(tilt),4*Math.sin(tilt),4*Math.cos(angle)*Math.cos(tilt));cam.lookAt(0,0,0);
  const max=renderer.capabilities.maxTextureSize,ratio=Math.min(1,max/W,max/H,Math.sqrt(16000000/(W*H)));renderer.setSize(Math.max(1,Math.floor(W*ratio)),Math.max(1,Math.floor(H*ratio)),false);
  renderer.setClearColor($("bg").value,target===canvas||!$("transparent").checked?1:0);renderer.render(scene,cam);ctx.drawImage(renderer.domElement,panX*W,panY*H,W,H);return true;
