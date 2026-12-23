@@ -23,9 +23,14 @@ async def local_api(request:Request,call_next):
             return JSONResponse({"detail":"Demonstração pública: importação de arquivos disponível na versão local."},status_code=403)
         origin=request.headers.get("origin")
         host=request.headers.get("host")
-        if origin and not origin.endswith("://"+str(host)):
+        if origin and origin not in {"http://"+str(host), "https://"+str(host)}:
             return JSONResponse({"detail":"Origem não autorizada."},status_code=403)
-        if int(request.headers.get("content-length","0") or 0)>LIMIT*2+1024*1024:
+        try:
+            length=int(request.headers.get("content-length","0") or 0)
+            if length<0: raise ValueError("negative length")
+        except ValueError:
+            return JSONResponse({"detail":"Content-Length inválido."},status_code=400)
+        if length>LIMIT*2+1024*1024:
             return JSONResponse({"detail":"Upload excede o limite."},status_code=413)
     return await call_next(request)
 
