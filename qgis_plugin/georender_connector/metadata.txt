@@ -1,0 +1,13 @@
+[general]
+name=GeoRender Connector
+qgisMinimumVersion=3.28
+description=Export aligned elevation and map textures for GeoRender Studio 3D
+version=0.1.0
+author=Melissa Sthefane de Carvalho Silva
+email=
+about=Exports a single-band DEM and optional rendered raster texture on the same grid. Opens GeoRender in the browser.
+repository=https://github.com/melsthefane/georender-studio-3d
+tracker=https://github.com/melsthefane/georender-studio-3d/issues
+homepage=https://georender-studio-3d.onrender.com/
+category=Raster
+experimental=True
