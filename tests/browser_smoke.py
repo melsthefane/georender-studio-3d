@@ -22,6 +22,13 @@ try:
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto("http://127.0.0.1:8765/", wait_until="domcontentloaded")
             page.locator("#paperPreset").wait_for(state="attached")
+            page.locator("#guideOpen").click()
+            page.locator("#beginnerGuide").wait_for(state="visible")
+            for _ in range(5):
+                page.locator("#guideNext").click()
+            assert "Salve e compartilhe" in page.locator("#guideContent").inner_text()
+            page.locator("#guideDemo").click()
+            page.locator("#beginnerGuide").wait_for(state="hidden")
             page.locator("#demo").evaluate("(el) => el.click()")
             page.wait_for_function("!document.getElementById('export').disabled")
             for style in ["atlas","golden","mono","block","geology","paper","pastel","night"]:
