@@ -38,6 +38,10 @@ async def local_api(request:Request,call_next):
 def index():
     return FileResponse(BASE/"web"/"index.html")
 
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(BASE/"web"/"sw.js",media_type="application/javascript",headers={"Cache-Control":"no-cache"})
+
 @app.get("/healthz")
 def health():
     return {"status":"ok"}
