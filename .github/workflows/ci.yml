@@ -23,3 +23,26 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: node --check web/social.js
+      - run: node --check web/pwa.js
+      - run: node --check web/sw.js
+      - run: python -m compileall -q qgis_plugin
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt playwright
+      - run: playwright install --with-deps chromium
+      - run: python tests/browser_smoke.py
+  plugin-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd qgis_plugin && zip -r ../georender_connector.zip georender_connector
+      - uses: actions/upload-artifact@v4
+        with:
+          name: georender-qgis-plugin
+          path: georender_connector.zip
