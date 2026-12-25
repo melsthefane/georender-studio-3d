@@ -217,9 +217,11 @@ const presets={day:[315,50,45,25,100],gold:[270,18,80,45,120],soft:[315,65,15,20
 $("preset").onchange=()=>{const values=presets[$("preset").value];if(values){["azimuth","altitude","shadow","ao","contrast"].forEach((id,i)=>$(id).value=values[i]);schedule()}};
 for(const id of ["azimuth","altitude","shadow","ao","contrast"])$(id).addEventListener("input",()=>$("preset").value="custom");
 $("reset").onclick=reset;
-canvas.addEventListener("pointerdown",e=>{if(profilePicking){pickProfile(e);return}drag={x:e.clientX,y:e.clientY,move:view!=="3d"||e.shiftKey};canvas.setPointerCapture(e.pointerId)});
-canvas.addEventListener("pointermove",e=>{if(!drag)return;if(drag.move){panX+=(e.clientX-drag.x)/canvas.clientWidth;panY+=(e.clientY-drag.y)/canvas.clientHeight}else{angle+=(e.clientX-drag.x)*.01;$("tilt").value=Math.min(85,Math.max(15,Number($("tilt").value)+(e.clientY-drag.y)*.20))}drag={...drag,x:e.clientX,y:e.clientY};schedule()});
-for(let type of ["pointerup","pointercancel"])canvas.addEventListener(type,()=>{drag=null;schedule()});
+const activePointers=new Map();let pinch=null;
+function pointerPair(){const [a,b]=activePointers.values();return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}}
+canvas.addEventListener("pointerdown",e=>{if(profilePicking){if(e.isPrimary)pickProfile(e);return}activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);if(activePointers.size===2){pinch=pointerPair();drag=null}else if(activePointers.size===1)drag={x:e.clientX,y:e.clientY,move:view!=="3d"||e.shiftKey}});
+canvas.addEventListener("pointermove",e=>{if(!activePointers.has(e.pointerId))return;activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(activePointers.size>=2){const p=pointerPair();if(pinch){zoom=Math.max(.35,Math.min(4,zoom*p.d/pinch.d));panX+=(p.x-pinch.x)/Math.max(1,canvas.clientWidth);panY+=(p.y-pinch.y)/Math.max(1,canvas.clientHeight)}pinch=p;schedule();return}if(!drag)return;if(drag.move){panX+=(e.clientX-drag.x)/canvas.clientWidth;panY+=(e.clientY-drag.y)/canvas.clientHeight}else{angle+=(e.clientX-drag.x)*.01;$("tilt").value=Math.min(85,Math.max(15,Number($("tilt").value)+(e.clientY-drag.y)*.20))}drag={...drag,x:e.clientX,y:e.clientY};schedule()});
+for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,e=>{activePointers.delete(e.pointerId);pinch=activePointers.size>=2?pointerPair():null;drag=null;schedule()});
 canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(.35,Math.min(4,zoom*Math.exp(-e.deltaY*.001)));schedule()},{passive:false});
 $("export").onclick=async()=>{if(!terrain)return;$("export").disabled=true;try{
  const out=document.createElement("canvas");[out.width,out.height]=outputDimensions(canvas.width,canvas.height,+$("exportSize").value,$("aspect").value);
@@ -312,3 +314,26 @@ for(const id of ["paperCutEnabled","paperLevels","paperThickness","paperGap","st
 $("paperPreset").onclick=()=>{$("paperCutEnabled").checked=true;$("studioFloor").checked=true;$("dynamicShadow").checked=true;$("palette").value="paperLayers";$("bg").value="#f6f3ed";$("tilt").value=55;gpuControl.value="gpu";refreshRamp();setView("3d")};
 $("spectralPreset").onclick=()=>{$("paperCutEnabled").checked=false;$("studioFloor").checked=true;$("dynamicShadow").checked=true;$("palette").value="spectralCopper";$("bg").value="#faf9f7";materialMode.value="map";$("tilt").value=75;gpuControl.value="gpu";refreshRamp();setView("3d")};
 savedIds.push("paperCutEnabled","paperLevels","paperThickness","paperGap","studioFloor");
+
+const mobileNav=document.createElement("nav");mobileNav.className="mobileNav";mobileNav.setAttribute("aria-label","Ferramentas móveis");const mq=matchMedia("(max-width:1100px)");
+function mobilePanel(which,id){document.body.dataset.mobilePanel=which;document.body.classList.remove("hideLeft","hideRight");if(id){const el=$(id),d=el?.closest("details");if(d)d.open=true;el?.scrollIntoView({block:"nearest"})}for(const b of mobileNav.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.panel===which));schedule()}
+for(const [label,side,id] of [["Mapa","map",""],["Dados","left","upload"],["Camadas","left","vectorLayers"],["Estilos","right","palette"],["Prancha","right","mapTitle"]]){const b=document.createElement("button");b.textContent=label;b.dataset.panel=side;b.onclick=()=>mobilePanel(side,id);mobileNav.append(b)}
+document.body.append(mobileNav);mobilePanel("map");mq.addEventListener("change",()=>mobilePanel("map"));
+const mobileCSS=document.createElement("style");mobileCSS.textContent=`
+.mobileNav{display:none}
+@media(max-width:1100px){
+body{overflow:hidden}header{height:auto;min-height:54px;padding:8px 12px;flex-wrap:wrap;gap:6px}.brand{font-size:19px}.top{gap:5px;flex-wrap:wrap}.top button,.top select{min-height:40px}
+.workspaceControls{display:none!important}
+main,.hideLeft main,.hideRight main,.hideLeft.hideRight main{display:block!important;height:auto!important}
+.stage{position:fixed;inset:var(--mobileHeader,100px) 0 calc(58px + env(safe-area-inset-bottom,0px));height:auto!important}
+.toolbar{height:auto;flex-wrap:wrap;padding:6px;gap:5px}.toolbar button{min-height:40px}.toolbar #sceneName{display:none}
+main aside{display:none!important;position:fixed;z-index:12;top:var(--mobileHeader,100px);bottom:calc(58px + env(safe-area-inset-bottom,0px));width:min(420px,100%);overflow:auto!important;overscroll-behavior:contain;padding:16px!important;visibility:visible!important;box-shadow:0 0 24px #0005}
+body[data-mobile-panel=left] .left{display:block!important;left:0}
+body[data-mobile-panel=right] .right{display:block!important;right:0}
+.mobileNav{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;background:var(--panel);padding:6px 5px calc(6px + env(safe-area-inset-bottom,0px));gap:4px;border-top:1px solid var(--border)}
+.mobileNav button{flex:1;min-width:0;padding:6px 2px;min-height:44px;font-size:12px}.mobileNav button[aria-pressed=true]{border-color:var(--accent)}
+aside input[type=range]{height:32px}aside button,aside select{min-height:44px}aside label{font-size:13px}aside input[type=text],aside input[type=number],aside select{font-size:16px}dialog{max-width:96vw!important;max-height:90dvh!important;overflow:auto}footer{font-size:10px}
+}
+@media(max-width:600px){main aside{width:100%}.brand small{font-size:10px}.top button{padding:6px 8px}.toolbar .mode button{padding:5px 8px}}
+`;document.head.append(mobileCSS);
+new ResizeObserver(()=>document.documentElement.style.setProperty("--mobileHeader",document.querySelector("header").getBoundingClientRect().height+"px")).observe(document.querySelector("header"));
