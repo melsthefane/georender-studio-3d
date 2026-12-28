@@ -5,6 +5,7 @@ from qgis.PyQt.QtGui import QDesktopServices
 from qgis.core import QgsProject, QgsRasterLayer, QgsRasterPipe, QgsRasterFileWriter, QgsRasterProjector, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsRectangle
 from osgeo import gdal
 import math
+import json
 
 class GeoRenderConnector:
     def __init__(self, iface):
@@ -67,13 +68,18 @@ class GeoRenderConnector:
                 writer.setOutputFormat("GTiff")
                 result = writer.writeRaster(pipe, cols, rows, extent, crs, context)
                 if int(result) != 0: raise RuntimeError(f"Falha na exportação: {result}")
+            dem_ds = gdal.Open(str(out/"mde.tif"))
+            if dem_ds is None or dem_ds.RasterCount != 1: raise RuntimeError("MDE exportado inválido")
             if texture:
                 ds = gdal.Open(str(out/"textura.tif"))
                 if ds is None or ds.RasterCount not in (3,4): raise RuntimeError("Textura não exportada como RGB/RGBA")
+                if (ds.RasterXSize, ds.RasterYSize) != (dem_ds.RasterXSize, dem_ds.RasterYSize) or ds.GetGeoTransform() != dem_ds.GetGeoTransform(): raise RuntimeError("Grades exportadas não coincidem")
                 png = gdal.Translate(str(out/"textura.png"), ds, format="PNG", creationOptions=["WORLDFILE=YES"])
                 if png is None: raise RuntimeError("Falha ao criar PNG")
                 png = None
                 ds = None
+            (out/"georender_metadata.json").write_text(json.dumps({"epsg":epsg,"cols":cols,"rows":rows,"pixel_size_m":res,"bounds":[extent.xMinimum(),extent.yMinimum(),extent.xMaximum(),extent.yMaximum()],"dem":"mde.tif","texture":"textura.tif" if texture else None}, indent=2), encoding="utf-8")
+            dem_ds = None
             QMessageBox.information(parent, "GeoRender", f"Arquivos exportados. EPSG:{epsg}, {cols} × {rows} pixels. Importe o MDE e a textura GeoTIFF no GeoRender.")
             QDesktopServices.openUrl(QUrl("https://georender-studio-3d.onrender.com/"))
         except Exception as exc:
