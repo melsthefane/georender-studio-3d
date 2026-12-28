@@ -56,8 +56,9 @@ function drawGPU(ctx,W,H,target){
  let geom,mat,wallGeometry,wallMaterial;const disposable=[];
  try{
  const dx=b[2]-b[0],dy=b[3]-b[1],span=Math.max(dx,dy),ex=+$("exag").value,mid=(terrain.min+terrain.max)/2;
+ const smoothing=+($("visualSmooth")?.value||0)/100, visualZ=smoothing?z.map((v,i)=>{if(v===null)return null;let sum=0,n=0;const row=Math.floor(i/w),col=i%w;for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const rr=row+dr,cc=col+dc;if(rr<0||rr>=h||cc<0||cc>=w)continue;const q=z[rr*w+cc];if(q!==null){sum+=q;n++}}return v*(1-smoothing)+sum/n*smoothing}):z;
  const pos=[],colors=[],indices=[],shade=getShading(),c=new T.Color();
- for(let i=0;i<z.length;i++){pos.push(((i%w+.5)/w-.5)*dx/span,z[i]===null?0:(z[i]-mid)/span*ex,((Math.floor(i/w)+.5)/h-.5)*dy/span);const rgb=color(i);c.setRGB(...rgb.map(v=>Math.max(0,Math.min(1,v/255))),T.SRGBColorSpace);c.multiplyScalar(z[i]===null?1:Math.max(.15,shade[i]));colors.push(c.r,c.g,c.b)}
+ for(let i=0;i<z.length;i++){pos.push(((i%w+.5)/w-.5)*dx/span,visualZ[i]===null?0:(visualZ[i]-mid)/span*ex,((Math.floor(i/w)+.5)/h-.5)*dy/span);const rgb=color(i);c.setRGB(...rgb.map(v=>Math.max(0,Math.min(1,v/255))),T.SRGBColorSpace);c.multiplyScalar(z[i]===null?1:Math.max(.15,shade[i]));colors.push(c.r,c.g,c.b)}
  const tri=(a,b,c)=>{if([a,b,c].every(i=>z[i]!==null))indices.push(a,b,c)};
  for(let r=0;r<h-1;r++)for(let k=0;k<w-1;k++){let a=r*w+k;tri(a,a+w,a+1);tri(a+1,a+w,a+w+1)}
  geom=new T.BufferGeometry();geom.setAttribute("position",new T.Float32BufferAttribute(pos,3));geom.setAttribute("color",new T.Float32BufferAttribute(colors,3));geom.setIndex(indices);geom.computeVertexNormals();
@@ -357,3 +358,6 @@ aside input[type=range]{height:32px}aside button,aside select{min-height:44px}as
 @media(max-width:600px){main aside{width:100%}.brand small{font-size:10px}.top button{padding:6px 8px}.toolbar .mode button{padding:5px 8px}}
 `;document.head.append(mobileCSS);
 new ResizeObserver(()=>document.documentElement.style.setProperty("--mobileHeader",document.querySelector("header").getBoundingClientRect().height+"px")).observe(document.querySelector("header"));
+
+// Artistic geometry smoothing only; analytical elevation remains unchanged.
+const smoothPanel=document.createElement("div");smoothPanel.innerHTML='<label>Suavização visual 3D (WebGL)</label><input id="visualSmooth" type="range" min="0" max="100" value="0"><p class="muted">Suaviza a geometria da superfície sem alterar o MDE ou análises. Não aumenta a resolução real.</p>';document.getElementById("exag").after(smoothPanel);document.getElementById("visualSmooth").oninput=schedule;
