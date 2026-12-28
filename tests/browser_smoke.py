@@ -21,7 +21,9 @@ try:
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto("http://127.0.0.1:8765/", wait_until="domcontentloaded")
-            page.locator("#paperPreset").wait_for(state="attached")
+            page.locator("#paperPreset").wait_for(state="attached", timeout=15000)
+            assert page.locator("#alignReset").count() == 1
+            assert not errors, errors
             page.locator("#guideOpen").click()
             page.locator("#beginnerGuide").wait_for(state="visible")
             for _ in range(5):
@@ -61,6 +63,33 @@ try:
                 page.locator("#socialDownloads a").first.click()
             assert download.value.suggested_filename == "georender-01.png"
             assert not errors, errors
+            # Verify real raster import using a deterministic georeferenced fixture.
+            import tempfile
+            import numpy as np
+            import rasterio
+            from rasterio.transform import from_origin
+            from PIL import Image
+            with tempfile.TemporaryDirectory() as tmp:
+                dem = os.path.join(tmp, "dem.tif")
+                png = os.path.join(tmp, "texture.png")
+                pgw = os.path.join(tmp, "texture.pgw")
+                with rasterio.open(dem, "w", driver="GTiff", width=32, height=48, count=1, dtype="float32", crs="EPSG:32723", transform=from_origin(600000, 7800000, 30, 30)) as ds:
+                    ds.write(np.arange(1536, dtype="float32").reshape(48,32)+600, 1)
+                Image.new("RGBA", (32,48), (80,140,90,255)).save(png)
+                with open(pgw,"w") as f:
+                    f.write("30\n0\n0\n-30\n600015\n7799985\n")
+                page.locator("[name=dem]").set_input_files(dem)
+                page.locator("[name=texture]").set_input_files(png)
+                page.locator("#world").set_input_files(pgw)
+                page.locator("#textureCRS").evaluate("(el) => {el.value='32723';el.dispatchEvent(new Event('change'))}")
+                assert page.locator("[name=assume_extent]").is_disabled()
+                page.locator("#process").evaluate("(el) => el.click()")
+                page.wait_for_function("document.getElementById('alignResult').textContent.includes('Importação concluída')")
+                assert "100.0%" in page.locator("#alignResult").inner_text()
+                page.locator("#alignX").evaluate("(el) => {el.value=10;el.dispatchEvent(new Event('input'))}")
+                page.locator("#alignReset").evaluate("(el) => el.click()")
+                assert page.locator("#alignX").input_value() == "0"
+                assert not errors, errors
             page.close()
         browser.close()
 finally:
